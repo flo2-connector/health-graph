@@ -2,4 +2,10 @@
 name = "grading"
 version.workspace = true
 edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
 publish.workspace = true
+description = "Says which grade the evidence under a claim allows"
+
+[lints]
+workspace = true

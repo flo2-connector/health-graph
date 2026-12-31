@@ -1,1 +1,33 @@
 # health-graph
+
+A knowledge graph of published health research: substances, habits, the body, and what studies found about them. Each
+claim is graded on the evidence under it, so that what is good can be told from what is marketing.
+
+It keeps general evidence only. There is no record type for a person or an experience, and it is not medical advice.
+
+## What is here
+
+| Module | Job |
+|---|---|
+| [`words`](crates/words) | says whether a text speaks of a person |
+| [`grading`](crates/grading) | says which grade the evidence under a claim allows |
+| [`kinds`](crates/kinds) | the record types ([`health.yaml`](crates/kinds/health.yaml)), and the rules of each kind of record |
+
+[`modules.txt`](modules.txt) lists them lowest first, with what each uses. `checks/` is no module: it holds the checks
+that read every module, and runs the known bad entries on the modules joined. Records are kept by the shared modules
+[`schema` and `graph`](https://github.com/flo2-connector/modules), named at one commit in [`Cargo.toml`](Cargo.toml).
+
+Planned next, and in the list already: `lookup`, `fetch` and `tools`, to propose a finding with its DOI looked up and
+checked for retraction. Not built yet either: records kept on the disk, a host and sign-in.
+
+## Working on it
+
+```sh
+cargo test --workspace
+cargo clippy --workspace --all-targets -- -D warnings
+cargo fmt --all --check
+```
+
+[AGENTS.md](AGENTS.md) holds the rules, for people and for coding agents.
+
+Licensed under the [Apache License, Version 2.0](LICENSE).

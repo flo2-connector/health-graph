@@ -6,7 +6,7 @@ fn personal_wording_is_seen() {
         "My mom takes turmeric",
         "I took magnesium and slept",
         "Write to a.b@example.com",
-        "Call 631-555-0100",
+        "Call 202-555-0100",
     ] {
         assert!(personal(bad).is_some(), "{bad}");
     }

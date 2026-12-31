@@ -1,0 +1,15 @@
+[package]
+name = "kinds"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[dependencies]
+words = { path = "../words" }
+grading = { path = "../grading" }
+schema.workspace = true
+graph.workspace = true
+
+# The stand-in design of `graph`: the rules are tried with no store below.
+[dev-dependencies]
+graph = { workspace = true, features = ["stand-in"] }

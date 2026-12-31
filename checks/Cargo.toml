@@ -1,0 +1,13 @@
+[package]
+name = "checks"
+version.workspace = true
+edition.workspace = true
+publish.workspace = true
+
+[lib]
+path = "nothing.rs"
+
+# Nothing is built from this. Its tests hold the modules as a set, and try them joined on the real `graph`.
+[dev-dependencies]
+kinds = { path = "../crates/kinds" }
+graph.workspace = true

@@ -1,0 +1,7 @@
+# The modules of health-graph, lowest first. A module uses only what its line lists.
+# A test (checks/tests/modules.rs) holds each manifest to its line, and counts the modules that cannot be tested alone.
+#
+# module  : uses                          : its one job
+words     :                               : says whether a text speaks of a person
+grading   :                               : says which grade the evidence under a claim allows
+kinds     : words grading schema graph    : the record types, and the rules of each kind of record

@@ -51,28 +51,42 @@ fn code(folder: &str) -> String {
     }
     all
 }
-fn listed() -> Vec<(String, BTreeSet<String>)> {
-    let lines = read("modules.txt");
+/// One line of `modules.txt`.
+struct Entry {
+    name: String,
+    /// Agreed, with no crate yet.
+    planned: bool,
+    uses: BTreeSet<String>,
+    /// Libraries that are no module of ours.
+    outside: BTreeSet<String>,
+}
+fn entries(lines: &str) -> Vec<Entry> {
     let entries = lines
         .lines()
         .filter(|l| !l.starts_with('#') && !l.trim().is_empty());
     entries
         .map(|l| {
-            let mut parts = l.split(':').map(str::trim);
-            let name = parts.next().unwrap().to_string();
-            let uses = parts
-                .next()
-                .expect("what it uses")
-                .split_whitespace()
-                .map(Into::into)
-                .collect();
-            assert!(
-                parts.next().is_some_and(|job| !job.is_empty()),
-                "{name} says no job"
-            );
-            (name, uses)
+            let parts: Vec<&str> = l.split(':').map(str::trim).collect();
+            let [name, uses, outside, job] = parts[..] else {
+                panic!("four parts: {l}")
+            };
+            assert!(!job.is_empty(), "{name} says no job");
+            let words = |part: &str| part.split_whitespace().map(Into::into).collect();
+            let planned = name.strip_prefix("planned ").map(str::trim);
+            Entry {
+                name: planned.unwrap_or(name).into(),
+                planned: planned.is_some(),
+                uses: words(uses),
+                outside: words(outside),
+            }
         })
         .collect()
+}
+fn listed() -> Vec<Entry> {
+    entries(&read("modules.txt"))
+}
+fn built() -> Vec<Entry> {
+    listed().into_iter().filter(|e| !e.planned).collect()
 }
 /// The sections of a manifest, with the names in each.
 fn manifest(module: &str) -> BTreeMap<String, Vec<String>> {
@@ -90,6 +104,28 @@ fn manifest(module: &str) -> BTreeMap<String, Vec<String>> {
         }
     }
     sections
+}
+/// Why an entry does not hold, or nothing. `depends` is what its manifest names, `below` the modules under it, and
+/// `modules` every module there is.
+fn misfit(
+    entry: &Entry,
+    depends: Option<&BTreeSet<String>>,
+    below: &BTreeSet<String>,
+    modules: &BTreeSet<String>,
+) -> Option<String> {
+    let name = &entry.name;
+    if !entry.uses.is_subset(below) {
+        return Some(format!("{name} uses something that is no module below it"));
+    }
+    if let Some(module) = entry.outside.intersection(modules).next() {
+        return Some(format!(
+            "{name} lists {module} as outside, and it is a module"
+        ));
+    }
+    let lists: BTreeSet<String> = entry.uses.union(&entry.outside).cloned().collect();
+    depends
+        .filter(|d| **d != lists)
+        .map(|d| format!("{name} is built with {d:?} and lists {lists:?}"))
 }
 /// Why a module is not tested alone, or nothing. `offers` is its `lib.rs`, where all it offers stands.
 fn not_alone(
@@ -122,13 +158,19 @@ fn not_alone(
 }
 
 #[test]
-fn every_crate_is_on_the_list_and_every_entry_is_a_crate() {
+fn every_crate_is_on_the_list_and_every_entry_is_a_crate_or_planned() {
     let crates: BTreeSet<String> =
         fs::read_dir(Path::new(env!("CARGO_MANIFEST_DIR")).join("../crates"))
             .unwrap()
             .map(|e| e.unwrap().file_name().into_string().unwrap())
             .collect();
-    assert_eq!(crates, listed().into_iter().map(|(name, _)| name).collect());
+    assert_eq!(
+        crates,
+        built().into_iter().map(|e| e.name).collect(),
+        "a crate that is there is not `planned`"
+    );
+    let names: BTreeSet<String> = listed().into_iter().map(|e| e.name).collect();
+    assert_eq!(names.len(), listed().len(), "a module is listed once");
 }
 
 #[test]
@@ -136,23 +178,39 @@ fn a_module_uses_exactly_what_its_entry_lists_and_only_what_is_below() {
     let mut below: BTreeSet<String> = ["schema", "graph", "store", "views", "search"]
         .map(Into::into)
         .into();
-    for (module, uses) in listed() {
-        let depends: BTreeSet<String> = manifest(&module)
-            .remove("dependencies")
-            .unwrap_or_default()
-            .into_iter()
-            .collect();
-        assert_eq!(depends, uses, "{module}");
-        assert!(uses.is_subset(&below), "{module} uses something above it");
-        below.insert(module);
+    let modules: BTreeSet<String> = below
+        .iter()
+        .cloned()
+        .chain(listed().into_iter().map(|e| e.name))
+        .collect();
+    for entry in listed() {
+        let depends = (!entry.planned).then(|| {
+            let mut sections = manifest(&entry.name);
+            // Any other table of dependencies would hide one from this check.
+            let odd = sections.keys().find(|s| {
+                s.contains("dependencies")
+                    && !["dependencies", "dev-dependencies"].contains(&s.as_str())
+            });
+            assert_eq!(odd, None, "{}", entry.name);
+            sections
+                .remove("dependencies")
+                .unwrap_or_default()
+                .into_iter()
+                .collect()
+        });
+        assert_eq!(misfit(&entry, depends.as_ref(), &below, &modules), None);
+        below.insert(entry.name);
     }
 }
 
 #[test]
 fn a_plain_module_uses_nothing_and_keeps_nothing() {
-    let listed: BTreeMap<_, _> = listed().into_iter().collect();
+    let built: BTreeMap<_, _> = built().into_iter().map(|e| (e.name.clone(), e)).collect();
     for module in PLAIN {
-        assert!(listed[module].is_empty(), "{module} uses a module");
+        assert!(
+            built[module].uses.is_empty() && built[module].outside.is_empty(),
+            "{module} uses something"
+        );
         let source = code(&format!("crates/{module}/src"));
         for holds in [
             "\nstatic ",
@@ -175,7 +233,10 @@ fn a_plain_module_uses_nothing_and_keeps_nothing() {
 #[test]
 fn no_more_modules_than_the_limit_cannot_be_tested_alone() {
     let mut cannot = vec![];
-    for (module, uses) in listed() {
+    for Entry {
+        name: module, uses, ..
+    } in built()
+    {
         let mut tests = code(&format!("crates/{module}/tests"));
         if tests.contains("cases/mod.rs") {
             tests += &code("checks/tests/cases");
@@ -194,7 +255,7 @@ fn no_more_modules_than_the_limit_cannot_be_tested_alone() {
 
 #[test]
 fn the_stand_in_is_built_for_tests_only() {
-    for (module, _) in listed() {
+    for Entry { name: module, .. } in built() {
         let manifest = read(&format!("crates/{module}/Cargo.toml"));
         let normal = manifest
             .lines()
@@ -246,4 +307,29 @@ fn the_check_sees_a_module_that_is_not_alone() {
             .unwrap()
             .contains("m::other")
     );
+}
+
+/// The same for the list, on made-up entries.
+#[test]
+fn the_check_sees_an_entry_that_does_not_hold() {
+    let on = |names: &[&str]| names.iter().map(|n| n.to_string()).collect::<BTreeSet<_>>();
+    let (below, modules) = (on(&["low", "graph"]), on(&["low", "graph", "m", "high"]));
+    let why = |line: &str, depends: Option<&[&str]>| {
+        misfit(
+            &entries(line)[0],
+            depends.map(on).as_ref(),
+            &below,
+            &modules,
+        )
+        .unwrap_or_default()
+    };
+    assert_eq!(why("m : low : json : a job", Some(&["low", "json"])), "");
+    assert!(why("m : low : : a job", Some(&["low", "json"])).contains("is built with"));
+    assert!(why("m : low : json : a job", Some(&["low"])).contains("is built with"));
+    assert!(why("m : : low : a job", Some(&["low"])).contains("it is a module"));
+    // An entry with no crate yet is held to the layers all the same.
+    assert!(entries("planned m : low : : a job")[0].planned);
+    assert_eq!(why("planned m : low : json : a job", None), "");
+    assert!(why("planned m : high : : a job", None).contains("no module below"));
+    assert!(why("planned m : : high : a job", None).contains("it is a module"));
 }

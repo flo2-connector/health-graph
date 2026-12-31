@@ -1,0 +1,64 @@
+{
+ "header": {
+  "type": "esummary",
+  "version": "0.3"
+ },
+ "result": {
+  "uids": [
+   "9500320"
+  ],
+  "9500320": {
+   "uid": "9500320",
+   "pubdate": "1998 Feb 28",
+   "title": "Ileal-lymphoid-nodular hyperplasia, non-specific colitis, and pervasive developmental disorder in children.",
+   "pubtype": [
+    "Journal Article",
+    "Research Support, Non-U.S. Gov't",
+    "Retracted Publication"
+   ],
+   "articleids": [
+    {
+     "idtype": "pubmed",
+     "idtypen": 1,
+     "value": "9500320"
+    },
+    {
+     "idtype": "doi",
+     "idtypen": 3,
+     "value": "10.1016/s0140-6736(97)11096-0"
+    },
+    {
+     "idtype": "pii",
+     "idtypen": 4,
+     "value": "S0140673697110960"
+    }
+   ],
+   "references": [
+    {
+     "refsource": "Lancet. 1998 Feb 28;351(9103):611-2. doi: 10.1016/S0140-6736(05)78423-3.",
+     "reftype": "Comment in",
+     "pmid": 9500313,
+     "note": ""
+    },
+    {
+     "refsource": "Lancet. 2004 Mar 6;363(9411):750. doi: 10.1016/S0140-6736(04)15715-2.",
+     "reftype": "Retraction in",
+     "pmid": 15016483,
+     "note": ""
+    },
+    {
+     "refsource": "Lancet. 2010 Feb 6;375(9713):445. doi: 10.1016/S0140-6736(10)60175-4.",
+     "reftype": "Retraction in",
+     "pmid": 20137807,
+     "note": ""
+    },
+    {
+     "refsource": "Eur J Gastroenterol Hepatol. 2011 Nov;23(11):1082. doi: 10.1097/MEG.0b013e328349d184.",
+     "reftype": "Expression of concern in",
+     "pmid": 21971344,
+     "note": ""
+    }
+   ]
+  }
+ }
+}

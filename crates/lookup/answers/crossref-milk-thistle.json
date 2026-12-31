@@ -1,0 +1,20 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1001/jama.2012.8265",
+  "type": "journal-article",
+  "title": [
+   "Effect of Silymarin (Milk Thistle) on Liver Disease in Patients With Chronic Hepatitis C Unsuccessfully Treated With Interferon Therapy"
+  ],
+  "published": {
+   "date-parts": [
+    [
+     2012,
+     7,
+     18
+    ]
+   ]
+  }
+ }
+}

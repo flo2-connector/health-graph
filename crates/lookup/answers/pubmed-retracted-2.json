@@ -1,0 +1,41 @@
+{
+ "header": {
+  "type": "esummary",
+  "version": "0.3"
+ },
+ "result": {
+  "uids": [
+   "22489770"
+  ],
+  "22489770": {
+   "uid": "22489770",
+   "pubdate": "2012 May",
+   "title": "Flexible and microporous chitosan hydrogel/nano ZnO composite bandages for wound dressing: in vitro and in vivo evaluation.",
+   "pubtype": [
+    "Journal Article",
+    "Research Support, Non-U.S. Gov't",
+    "Retracted Publication"
+   ],
+   "articleids": [
+    {
+     "idtype": "pubmed",
+     "idtypen": 1,
+     "value": "22489770"
+    },
+    {
+     "idtype": "doi",
+     "idtypen": 3,
+     "value": "10.1021/am300292v"
+    }
+   ],
+   "references": [
+    {
+     "refsource": "ACS Appl Mater Interfaces. 2019 Aug 7;11(31):28596. doi: 10.1021/acsami.9b11759.",
+     "reftype": "Retraction in",
+     "pmid": 31347354,
+     "note": ""
+    }
+   ]
+  }
+ }
+}

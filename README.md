@@ -11,14 +11,15 @@ It keeps general evidence only. There is no record type for a person or an exper
 |---|---|
 | [`words`](crates/words) | says whether a text speaks of a person |
 | [`grading`](crates/grading) | says which grade the evidence under a claim allows |
+| [`lookup`](crates/lookup) | says what the public registers hold of a DOI or PubMed id: the paper, and every notice against it |
 | [`kinds`](crates/kinds) | the record types ([`health.yaml`](crates/kinds/health.yaml)), and the rules of each kind of record |
 
 [`modules.txt`](modules.txt) lists them lowest first, with what each uses. `checks/` is no module: it holds the checks
 that read every module, and runs the known bad entries on the modules joined. Records are kept by the shared modules
 [`schema` and `graph`](https://github.com/flo2-connector/modules), named at one commit in [`Cargo.toml`](Cargo.toml).
 
-Planned next, and in the list already: `lookup`, `fetch` and `tools`, to propose a finding with its DOI looked up and
-checked for retraction. Not built yet either: records kept on the disk, a host and sign-in.
+Planned next, and in the list already: `fetch`, which asks the registers over the web, and `tools`, whose first tool
+proposes a finding from a paper that was looked up. Not built yet either: records kept on the disk, a host and sign-in.
 
 ## Working on it
 

@@ -2,14 +2,24 @@ use words::{neutral_id, personal};
 
 #[test]
 fn personal_wording_is_seen() {
-    for bad in ["My mom takes turmeric", "I took magnesium and slept", "Write to a.b@example.com", "Call 631-555-0100"] {
+    for bad in [
+        "My mom takes turmeric",
+        "I took magnesium and slept",
+        "Write to a.b@example.com",
+        "Call 631-555-0100",
+    ] {
         assert!(personal(bad).is_some(), "{bad}");
     }
 }
 
 #[test]
 fn medical_wording_is_not() {
-    for fine in ["Exercise and Parkinson's disease", "Collagen type I in skin", "Mother-to-child transmission", "10.1000/631-555"] {
+    for fine in [
+        "Exercise and Parkinson's disease",
+        "Collagen type I in skin",
+        "Mother-to-child transmission",
+        "10.1000/631-555",
+    ] {
         assert_eq!(personal(fine), None, "{fine}");
     }
 }

@@ -4,7 +4,7 @@
 mod cases;
 
 use graph::stand_in::{StandInBatch, StandInDesign, StandInReader};
-use graph::{Settings, Reader, WriterFacts};
+use graph::{Reader, Settings, WriterFacts};
 use std::sync::Arc;
 use std::time::Duration;
 
@@ -13,7 +13,10 @@ struct StandIn(StandInDesign);
 impl cases::Holds for StandIn {
     type Batch = StandInBatch;
     fn new() -> Self {
-        let d = StandInDesign::new("health", StandInReader::new().with_settings(Settings::new(&kinds::HEALTH)));
+        let d = StandInDesign::new(
+            "health",
+            StandInReader::new().with_settings(Settings::new(&kinds::HEALTH)),
+        );
         kinds::register(&d).unwrap();
         StandIn(d)
     }

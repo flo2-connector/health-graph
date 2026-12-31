@@ -12,7 +12,13 @@ impl cases::Holds for Real {
     type Batch = Batch;
     fn new() -> Self {
         let id = Identity::new("health", "Health");
-        let d = Design::open(Settings::new(&kinds::HEALTH), &Place::Memory, OpenMode::MakeNew, Some(id)).unwrap();
+        let d = Design::open(
+            Settings::new(&kinds::HEALTH),
+            &Place::Memory,
+            OpenMode::MakeNew,
+            Some(id),
+        )
+        .unwrap();
         kinds::register(&d).unwrap();
         Real(d)
     }

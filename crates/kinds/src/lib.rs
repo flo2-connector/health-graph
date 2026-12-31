@@ -43,7 +43,12 @@ fn refuse(why: impl Into<String>) -> Result<(), GraphError> {
 }
 
 fn text<'r>(record: &'r Record, property: &str) -> &'r str {
-    record.properties.get(property).and_then(|v| v.as_str()).unwrap_or_default().trim()
+    record
+        .properties
+        .get(property)
+        .and_then(|v| v.as_str())
+        .unwrap_or_default()
+        .trim()
 }
 
 /// A day, as 2026-12-31.
@@ -57,10 +62,24 @@ fn is_day(text: &str) -> bool {
         && (1..=31).contains(&number(2))
 }
 
-fn far_ends(reader: &(impl Reader + ?Sized), id: &str, link: &str) -> Result<Vec<String>, GraphError> {
-    reader.links_out(id, Some(link))?.map(|l| l.map(|l| l.to)).collect()
+fn far_ends(
+    reader: &(impl Reader + ?Sized),
+    id: &str,
+    link: &str,
+) -> Result<Vec<String>, GraphError> {
+    reader
+        .links_out(id, Some(link))?
+        .map(|l| l.map(|l| l.to))
+        .collect()
 }
 
-fn near_ends(reader: &(impl Reader + ?Sized), id: &str, link: &str) -> Result<Vec<String>, GraphError> {
-    reader.links_in(id, Some(link))?.map(|l| l.map(|l| l.from)).collect()
+fn near_ends(
+    reader: &(impl Reader + ?Sized),
+    id: &str,
+    link: &str,
+) -> Result<Vec<String>, GraphError> {
+    reader
+        .links_in(id, Some(link))?
+        .map(|l| l.map(|l| l.from))
+        .collect()
 }

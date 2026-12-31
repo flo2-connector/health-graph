@@ -8,14 +8,24 @@ use crate::source::{grade_again_on, held_once};
 use crate::{is_day, near_ends, refuse, text};
 
 /// Every record that is confirmed to be this study, itself among them.
-pub fn known_as(reader: &(impl Reader + ?Sized), study: &str) -> Result<BTreeSet<String>, GraphError> {
+pub fn known_as(
+    reader: &(impl Reader + ?Sized),
+    study: &str,
+) -> Result<BTreeSet<String>, GraphError> {
     let mut known = BTreeSet::from([study.to_string()]);
     let mut to_ask = vec![study.to_string()];
     while let Some(id) = to_ask.pop() {
         let mut others = vec![];
-        for link in reader.links_out(&id, Some("SAME_AS"))?.chain(reader.links_in(&id, Some("SAME_AS"))?) {
+        for link in reader
+            .links_out(&id, Some("SAME_AS"))?
+            .chain(reader.links_in(&id, Some("SAME_AS"))?)
+        {
             let link = link?;
-            if link.properties.get("confirmed_by").is_some_and(|v| v.as_str().is_some_and(|v| !v.is_empty())) {
+            if link
+                .properties
+                .get("confirmed_by")
+                .is_some_and(|v| v.as_str().is_some_and(|v| !v.is_empty()))
+            {
                 others.push(if link.from == id { link.to } else { link.from });
             }
         }
@@ -55,15 +65,19 @@ pub fn register(design: &dyn RunsRules) -> Result<(), GraphError> {
         }
         Ok(())
     }))?;
-    design.register_rule(Rule::after_write("studies joined", Scope::of("SAME_AS"), |batch, written, facts| {
-        if let Written::LinkPut { link, .. } = written {
-            let because = format!("{} and {} are one study", link.from, link.to);
-            for study in known_as(&*batch, &link.from)? {
-                for source in near_ends(&*batch, &study, "REPORTS")? {
-                    grade_again_on(batch, &source, &because, facts)?;
+    design.register_rule(Rule::after_write(
+        "studies joined",
+        Scope::of("SAME_AS"),
+        |batch, written, facts| {
+            if let Written::LinkPut { link, .. } = written {
+                let because = format!("{} and {} are one study", link.from, link.to);
+                for study in known_as(&*batch, &link.from)? {
+                    for source in near_ends(&*batch, &study, "REPORTS")? {
+                        grade_again_on(batch, &source, &because, facts)?;
+                    }
                 }
             }
-        }
-        Ok(vec![])
-    }))
+            Ok(vec![])
+        },
+    ))
 }

@@ -11,18 +11,28 @@ pub fn personal(prose: &str) -> Option<&'static str> {
         .map(|w| w.trim_matches(['.', '-', '\'']))
         .filter(|w| !w.is_empty())
         .collect();
-    let own = ["my", "mine", "myself", "i'm", "i've", "mom", "grandma", "grandpa"];
+    let own = [
+        "my", "mine", "myself", "i'm", "i've", "mom", "grandma", "grandpa",
+    ];
     if words.iter().any(|w| own.contains(w)) {
         return Some("speaks of the person asking or their family");
     }
-    let did = ["am", "was", "have", "had", "take", "took", "ate", "feel", "felt", "tried", "use", "used"];
+    let did = [
+        "am", "was", "have", "had", "take", "took", "ate", "feel", "felt", "tried", "use", "used",
+    ];
     if words.windows(2).any(|w| w[0] == "i" && did.contains(&w[1])) {
         return Some("speaks of the person asking");
     }
-    if words.iter().any(|w| w.split_once('@').is_some_and(|(a, b)| !a.is_empty() && b.contains('.'))) {
+    if words.iter().any(|w| {
+        w.split_once('@')
+            .is_some_and(|(a, b)| !a.is_empty() && b.contains('.'))
+    }) {
         return Some("holds an email address");
     }
-    words.iter().any(|w| phone(w)).then_some("holds a phone number")
+    words
+        .iter()
+        .any(|w| phone(w))
+        .then_some("holds a phone number")
 }
 
 fn phone(word: &str) -> bool {
@@ -33,5 +43,6 @@ fn phone(word: &str) -> bool {
 
 /// A contributor is a number, never a name: `c-` and at least four digits.
 pub fn neutral_id(id: &str) -> bool {
-    id.strip_prefix("c-").is_some_and(|n| n.len() >= 4 && n.chars().all(|c| c.is_ascii_digit()))
+    id.strip_prefix("c-")
+        .is_some_and(|n| n.len() >= 4 && n.chars().all(|c| c.is_ascii_digit()))
 }

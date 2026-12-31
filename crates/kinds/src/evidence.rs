@@ -2,12 +2,15 @@
 
 use std::collections::BTreeSet;
 
-use graph::{GraphError, Reader, Record};
 use grading::{Evidence, Side, Weight, weigh};
+use graph::{GraphError, Reader, Record};
 
 use crate::{far_ends, source, study, text};
 
-pub fn source_of(reader: &(impl Reader + ?Sized), finding: &str) -> Result<Option<Record>, GraphError> {
+pub fn source_of(
+    reader: &(impl Reader + ?Sized),
+    finding: &str,
+) -> Result<Option<Record>, GraphError> {
     match far_ends(reader, finding, "FROM")?.first() {
         Some(source) => reader.record("Source", source),
         None => Ok(None),
@@ -16,8 +19,17 @@ pub fn source_of(reader: &(impl Reader + ?Sized), finding: &str) -> Result<Optio
 
 /// What a finding does not say. Anything missing caps the grade.
 pub fn missing(finding: &Record, source: &Record) -> Vec<&'static str> {
-    let texts = ["who_was_studied", "exposure", "compared_with", "duration", "other_explanations"];
-    let mut missing: Vec<&'static str> = texts.into_iter().filter(|p| text(finding, p).is_empty()).collect();
+    let texts = [
+        "who_was_studied",
+        "exposure",
+        "compared_with",
+        "duration",
+        "other_explanations",
+    ];
+    let mut missing: Vec<&'static str> = texts
+        .into_iter()
+        .filter(|p| text(finding, p).is_empty())
+        .collect();
     let absent = |p: &str| finding.properties.get(p).is_none_or(|v| v.is_null());
     missing.extend(["how_many", "effect"].into_iter().filter(|p| absent(p)));
     if text(source, "funder").is_empty() {
@@ -44,9 +56,15 @@ fn side(claim: &str, finding: &str) -> Option<Side> {
 pub fn weight(reader: &(impl Reader + ?Sized), claim: &Record) -> Result<Weight, GraphError> {
     let mut under = vec![];
     for id in far_ends(reader, &claim.id, "RESTS_ON")? {
-        let Some(finding) = reader.record("Finding", &id)? else { continue };
-        let Some(source) = source_of(reader, &id)? else { continue };
-        let Some(side) = side(text(claim, "direction"), text(&finding, "direction")) else { continue };
+        let Some(finding) = reader.record("Finding", &id)? else {
+            continue;
+        };
+        let Some(source) = source_of(reader, &id)? else {
+            continue;
+        };
+        let Some(side) = side(text(claim, "direction"), text(&finding, "direction")) else {
+            continue;
+        };
         // T6: studies confirmed to be one count as one.
         let mut studies = BTreeSet::new();
         for study in far_ends(reader, &source.id, "REPORTS")? {

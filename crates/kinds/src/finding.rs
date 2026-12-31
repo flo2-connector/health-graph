@@ -16,7 +16,13 @@ fn said(record: &Record) -> Properties {
 /// The kind of study limits the wording.
 fn wording_fits(finding: &Record, source: &Record) -> Result<(), GraphError> {
     let (kind, wording) = (text(source, "kind"), text(finding, "wording"));
-    let tried = ["systematic_review", "randomized_trial", "other_trial", "animal_study", "lab_study"];
+    let tried = [
+        "systematic_review",
+        "randomized_trial",
+        "other_trial",
+        "animal_study",
+        "lab_study",
+    ];
     if wording == "changes" && !tried.contains(&kind) {
         return refuse(format!("a {kind} can say `linked_with`, not `changes`"));
     }
@@ -68,32 +74,60 @@ pub fn register(design: &dyn RunsRules) -> Result<(), GraphError> {
         wording_fits(finding, &source)
     }))?;
     for link in ["FROM", "ABOUT", "ON"] {
-        design.register_rule(Rule::before_link_put(format!("a settled finding keeps its {link}"), Scope::of(link), move |batch, put| {
-            if text(put.from, "state") == "accepted" {
-                return refuse("an accepted finding is not changed. Set it back to unreviewed first");
-            }
-            let others = far_ends(batch, &put.link.from, link)?;
-            if link == "FROM" && others.iter().any(|s| *s != put.link.to) {
-                return refuse("a finding comes from one source. Another source is another finding");
-            }
-            Ok(())
-        }))?;
+        design.register_rule(Rule::before_link_put(
+            format!("a settled finding keeps its {link}"),
+            Scope::of(link),
+            move |batch, put| {
+                if text(put.from, "state") == "accepted" {
+                    return refuse(
+                        "an accepted finding is not changed. Set it back to unreviewed first",
+                    );
+                }
+                let others = far_ends(batch, &put.link.from, link)?;
+                if link == "FROM" && others.iter().any(|s| *s != put.link.to) {
+                    return refuse(
+                        "a finding comes from one source. Another source is another finding",
+                    );
+                }
+                Ok(())
+            },
+        ))?;
     }
-    design.register_rule(Rule::after_write("a changed finding", Scope::of("Finding"), |batch, written, facts| {
-        if let Written::RecordPut { record, before: Some(_) } = written {
-            claim::grade_again_on(batch, &record.id, &format!("finding {} changed", record.id), facts)?;
-        }
-        Ok(vec![])
-    }))?;
-    design.register_rule(Rule::when_read("warnings on a finding", Scope::of("Finding"), |reader, finding| {
-        let Some(source) = source_of(reader, &finding.id)? else {
-            return Ok(vec![("warning".into(), Value::from("no source"))]);
-        };
-        let mut fields = vec![("source_standing".into(), Value::from(text(&source, "standing")))];
-        let missing = missing(finding, &source);
-        if !missing.is_empty() {
-            fields.push(("incomplete".into(), Value::from(missing.join(", "))));
-        }
-        Ok(fields)
-    }))
+    design.register_rule(Rule::after_write(
+        "a changed finding",
+        Scope::of("Finding"),
+        |batch, written, facts| {
+            if let Written::RecordPut {
+                record,
+                before: Some(_),
+            } = written
+            {
+                claim::grade_again_on(
+                    batch,
+                    &record.id,
+                    &format!("finding {} changed", record.id),
+                    facts,
+                )?;
+            }
+            Ok(vec![])
+        },
+    ))?;
+    design.register_rule(Rule::when_read(
+        "warnings on a finding",
+        Scope::of("Finding"),
+        |reader, finding| {
+            let Some(source) = source_of(reader, &finding.id)? else {
+                return Ok(vec![("warning".into(), Value::from("no source"))]);
+            };
+            let mut fields = vec![(
+                "source_standing".into(),
+                Value::from(text(&source, "standing")),
+            )];
+            let missing = missing(finding, &source);
+            if !missing.is_empty() {
+                fields.push(("incomplete".into(), Value::from(missing.join(", "))));
+            }
+            Ok(fields)
+        },
+    ))
 }

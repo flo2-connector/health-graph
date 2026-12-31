@@ -41,8 +41,10 @@ pub struct Weight {
 pub fn weigh(evidence: &[Evidence]) -> Weight {
     let counted = || evidence.iter().filter(|e| e.counts);
     let on = |side: Side| counted().filter(|e| e.side == side).count();
-    let studies: BTreeSet<&String> =
-        counted().filter(|e| e.side == Side::For && e.complete).flat_map(|e| &e.studies).collect();
+    let studies: BTreeSet<&String> = counted()
+        .filter(|e| e.side == Side::For && e.complete)
+        .flat_map(|e| &e.studies)
+        .collect();
     let (findings_for, findings_against) = (on(Side::For), on(Side::Against));
     Weight {
         findings_for,
@@ -60,7 +62,11 @@ pub fn refusal(grade: &str, w: &Weight) -> Option<String> {
         "not_supported" => w.findings_against > w.findings_for,
         _ => true,
     };
-    let dispute = if w.disputed { ", and they disagree" } else { "" };
+    let dispute = if w.disputed {
+        ", and they disagree"
+    } else {
+        ""
+    };
     (!earned).then(|| {
         format!(
             "`{grade}` is not earned: {} finding(s) for and {} against, in people from sound sources, {} separate complete studies for{dispute}",
@@ -73,10 +79,16 @@ pub fn refusal(grade: &str, w: &Weight) -> Option<String> {
 /// Lost support reads untested and never not supported: data that was made up does not show the opposite.
 pub fn falls_to(grade: &str, w: &Weight) -> Option<&'static str> {
     refusal(grade, w)?;
-    Some(if grade == "supported" && w.findings_for >= 1 { "promising" } else { "untested" })
+    Some(if grade == "supported" && w.findings_for >= 1 {
+        "promising"
+    } else {
+        "untested"
+    })
 }
 
 /// Whether going from one grade to another needs a second person. Going down does not; anything that says more does.
 pub fn needs_agreement(from: &str, to: &str) -> bool {
-    !(from == to || matches!(to, "untested" | "not_checked") || (from == "supported" && to == "promising"))
+    !(from == to
+        || matches!(to, "untested" | "not_checked")
+        || (from == "supported" && to == "promising"))
 }

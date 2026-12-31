@@ -1,7 +1,12 @@
 use grading::{Evidence, Side, VERSION, falls_to, needs_agreement, refusal, weigh};
 
 fn e(side: Side, study: &str) -> Evidence {
-    Evidence { side, counts: true, complete: true, studies: vec![study.into()] }
+    Evidence {
+        side,
+        counts: true,
+        complete: true,
+        studies: vec![study.into()],
+    }
 }
 
 #[test]
@@ -9,7 +14,10 @@ fn supported_needs_two_studies_and_not_two_papers() {
     let one = weigh(&[e(Side::For, "a"), e(Side::For, "a")]);
     assert!(refusal("supported", &one).unwrap().contains("1 separate"));
     assert_eq!(refusal("promising", &one), None);
-    assert_eq!(refusal("supported", &weigh(&[e(Side::For, "a"), e(Side::For, "b")])), None);
+    assert_eq!(
+        refusal("supported", &weigh(&[e(Side::For, "a"), e(Side::For, "b")])),
+        None
+    );
 }
 
 /// HOLE 1 of 2026-12-31: studies that found the opposite carried a claim to supported.
@@ -46,17 +54,32 @@ fn what_does_not_count_and_what_is_incomplete() {
 fn lost_support_reads_untested() {
     assert_eq!(falls_to("supported", &weigh(&[])), Some("untested"));
     assert_eq!(falls_to("not_supported", &weigh(&[])), Some("untested"));
-    assert_eq!(falls_to("not_supported", &weigh(&[e(Side::For, "a")])), Some("untested"));
-    assert_eq!(falls_to("supported", &weigh(&[e(Side::For, "a")])), Some("promising"));
+    assert_eq!(
+        falls_to("not_supported", &weigh(&[e(Side::For, "a")])),
+        Some("untested")
+    );
+    assert_eq!(
+        falls_to("supported", &weigh(&[e(Side::For, "a")])),
+        Some("promising")
+    );
     assert_eq!(falls_to("untested", &weigh(&[])), None);
 }
 
 #[test]
 fn saying_more_needs_a_second_person_and_saying_less_does_not() {
-    for (from, to) in [("untested", "promising"), ("promising", "supported"), ("untested", "not_supported"), ("not_supported", "promising")] {
+    for (from, to) in [
+        ("untested", "promising"),
+        ("promising", "supported"),
+        ("untested", "not_supported"),
+        ("not_supported", "promising"),
+    ] {
         assert!(needs_agreement(from, to), "{from} to {to}");
     }
-    for (from, to) in [("supported", "promising"), ("promising", "untested"), ("supported", "supported")] {
+    for (from, to) in [
+        ("supported", "promising"),
+        ("promising", "untested"),
+        ("supported", "supported"),
+    ] {
         assert!(!needs_agreement(from, to), "{from} to {to}");
     }
     assert!(VERSION.starts_with("grading-"));

@@ -4,7 +4,8 @@
 //!
 //! It shows that the records hold it: the mushroom and what it contains as two things, each finding with its source,
 //! the parts of the body nested, and who was studied. And that `follow` shows what follows from eating it, step by
-//! step, and says which findings studied the group. Cautions are not built yet.
+//! step, and says which findings studied the group. And that `cautions` sets a second thing beside it: one that
+//! findings say pushes the same thing the same way, and one that findings say slows what breaks psilocin down.
 
 use std::sync::Arc;
 use std::time::Duration;
@@ -15,7 +16,7 @@ use graph::{
 };
 use kinds::{Studied, studied};
 use lookup::{Answer, Gets};
-use tools::{How, Keeps, NotSaved, Proposed, Strength, follow, propose_finding};
+use tools::{How, Keeps, Kind, NotSaved, Proposed, Strength, cautions, follow, propose_finding};
 
 struct Real(Design);
 
@@ -74,17 +75,21 @@ const KINETICS: &str = "10.1007/s40262-017-0540-6";
 const RECEPTOR: &str = "10.1038/s41386-019-0324-9";
 const DOSE: &str = "10.1007/s00213-003-1640-6";
 const DEPRESSION: &str = "10.1001/jama.2023.14530";
+const CAFFEINE: &str = "10.1042/cs0890475";
+const SILYBIN: &str = "10.1124/dmd.32.6.587";
 /// A number recalled wrongly: no register holds it.
 const WRONG: &str = "10.1124/dmd.109.029736";
 
 /// Each paper's DOI and PubMed id, and what Crossref, PubMed's search and PubMed said of it.
-const PAPERS: [(&str, &str, [&str; 3]); 6] = [
+const PAPERS: [(&str, &str, [&str; 3]); 8] = [
     paper!("10.1002/dta.2950", "33119971", "contains"),
     paper!("10.1124/dmd.109.031138", "20007669", "enzymes"),
     paper!("10.1007/s40262-017-0540-6", "28353056", "kinetics"),
     paper!("10.1038/s41386-019-0324-9", "30685771", "receptor"),
     paper!("10.1007/s00213-003-1640-6", "14615876", "dose"),
     paper!("10.1001/jama.2023.14530", "37651119", "depression"),
+    paper!("10.1042/cs0890475", "8549061", "caffeine"),
+    paper!("10.1124/dmd.32.6.587", "15155549", "silybin"),
 ];
 
 /// The registers, answering from what is kept.
@@ -268,6 +273,59 @@ impl Trial {
         "better" => "lower", "no_single_part" => true };
         t.propose(depression, held(PSILOCYBIN), map(score));
         t
+    }
+
+    /// The same, and two more things somebody might take beside it, each from a real paper read by its abstract:
+    /// caffeine, and silybin, which milk thistle holds. And one enzyme that the laboratory study names.
+    fn with_two_more() -> Self {
+        let mut t = Trial::run();
+        let pressure = t.id_of("mean arterial blood pressure");
+        let caffeine = props! { "doi" => CAFFEINE, "study_kind" => "other_trial",
+        "statement" => "Lying down, mean arterial pressure rose by 4 mm Hg more after 250 mg of caffeine than after placebo. After six days of regular caffeine the rise was smaller",
+        "wording" => "changes", "direction" => "raises", "seen_in" => "people", "holds_for" => "not stated",
+        "who_was_studied" => "healthy volunteers", "how_many" => 9i64, "exposure" => "one dose of 250 mg",
+        "given_as" => "by mouth", "compared_with" => "placebo" };
+        let thing = props! { "type" => "Substance", "name" => "caffeine", "kind" => "compound" };
+        t.propose(caffeine, map(thing), held(&pressure));
+
+        let lab = |doi: &str, statement: &str, way: &str, exposure: &str| {
+            props! { "doi" => doi, "study_kind" => "lab_study", "statement" => statement, "wording" => "linked_with",
+            "direction" => way, "seen_in" => "cells", "holds_for" => "not stated",
+            "studied_in" => "recombinant human UGT enzymes", "exposure" => exposure }
+        };
+        let enzyme = lab(
+            ENZYMES,
+            "Recombinant human UGT1A9 glucuronidated psilocin, less actively than UGT1A10. The authors suggest that UGT1A9 is the main contributor once psilocin has been absorbed",
+            "acts_on",
+            "psilocin added in the laboratory",
+        );
+        t.propose(enzyme, part("UGT1A9", "molecule"), held(PSILOCIN));
+        let slowed = lab(
+            SILYBIN,
+            "Silybin, a constituent of milk thistle, inhibited glucuronidation by recombinant human UGT1A9, with an IC50 of 20 micromolar. It inhibited UGT1A1 far more strongly",
+            "lowers",
+            "silybin added in the laboratory",
+        );
+        let thing = props! { "type" => "Substance", "name" => "silybin", "kind" => "compound" };
+        let enzyme = t.id_of("UGT1A9");
+        t.propose(slowed, map(thing), held(&enzyme));
+        t
+    }
+
+    /// The id of the one thing with this name.
+    fn id_of(&self, name: &str) -> String {
+        let view = self.view();
+        let mut ids = vec![];
+        for kind in ["Substance", "BodyPart", "Outcome"] {
+            for record in view.records_of_type(kind).unwrap() {
+                let record = record.unwrap();
+                if record.properties.get("name").and_then(Value::as_str) == Some(name) {
+                    ids.push(record.id);
+                }
+            }
+        }
+        assert_eq!(ids.len(), 1, "{name}: {ids:?}");
+        ids.remove(0)
     }
 
     fn view(&self) -> Arc<dyn Reader> {
@@ -470,7 +528,7 @@ fn what_eating_the_mushroom_does_is_followed_step_by_step() {
     // looked up.
     assert_eq!(
         (all.looked.rules.as_str(), all.looked.read_at),
-        ("follow-1, footing-1", before.1)
+        ("follow-2, footing-1", before.1)
     );
     assert_eq!(
         (all.looked.findings, all.looked.from_doubted_sources),
@@ -544,4 +602,165 @@ fn what_eating_the_mushroom_does_is_followed_step_by_step() {
     let view = t.view();
     let after = (view.count_records(None).unwrap(), view.commit_number());
     assert_eq!(after, before);
+}
+
+/// Case 6: a second thing that findings say pushes the same thing the same way raises a caution with both findings,
+/// and an answer with no caution says that none was found here.
+#[test]
+fn a_second_thing_that_pushes_the_same_way_raises_a_caution() {
+    use Strength::Unconfirmed;
+    let t = Trial::with_two_more();
+    let view = t.view();
+    let before = (view.count_records(None).unwrap(), view.commit_number());
+    let caffeine = t.id_of("caffeine");
+    let pressure = t.id_of("mean arterial blood pressure");
+
+    let ask = props! { "first" => MUSHROOM, "second" => caffeine.as_str() };
+    let done = cautions(&ask, &*view).unwrap();
+    let [caution] = &done.cautions[..] else {
+        panic!("one caution: {done:?}")
+    };
+    assert_eq!(
+        (
+            caution.kind,
+            caution.on.as_str(),
+            caution.direction.as_str()
+        ),
+        (Kind::SameWay, pressure.as_str(), "raises")
+    );
+    assert_eq!(
+        caution.says,
+        "Findings say that psilocybin and caffeine both raise mean arterial blood pressure. It is as strong as its weaker side, of which this is so: nobody has confirmed it yet."
+    );
+    // Both findings are shown, each with its paper. It was psilocybin that was studied, and not the mushroom.
+    let [mushroom, coffee] = &caution.sides;
+    assert_eq!(mushroom.thing, PSILOCYBIN);
+    assert_eq!(mushroom.through.len(), 1);
+    assert_eq!(mushroom.through[0].how, How::Contains);
+    let finding = |side: &tools::Side| {
+        side.shown
+            .iter()
+            .map(|s| s.finding.clone())
+            .collect::<Vec<_>>()
+    };
+    assert_eq!(finding(mushroom), [t.findings[7].clone()]);
+    assert_eq!(finding(coffee), [t.findings[9].clone()]);
+    assert_eq!(mushroom.shown[0].source, format!("src:{DOSE}"));
+    assert_eq!(coffee.shown[0].source, format!("src:{CAFFEINE}"));
+    assert_eq!(coffee.shown[0].given, "one dose of 250 mg; by mouth");
+    assert_eq!(
+        (mushroom.strength, coffee.strength, caution.strength),
+        (Unconfirmed, Unconfirmed, Unconfirmed)
+    );
+    let told = done.told.join(" ");
+    assert!(
+        told.contains("What is shown for psilocybin was studied on psilocybin, and not on Psilocybe cubensis itself: Psilocybe cubensis contains psilocybin."),
+        "{told}"
+    );
+    assert!(told.contains("a lead and no proof that the two interact in people"));
+    assert!(told.contains("Whoever prescribed a medicine is the one to ask about it"));
+    assert!(told.contains("does not say how much, or at what dose"));
+    assert!(told.contains("1 caution(s) were found here for Psilocybe cubensis and caffeine"));
+    // The answer names its rules and its moment, and what it stands on: three findings, each from a paper that
+    // was looked up.
+    assert_eq!(
+        (done.looked.rules.as_str(), done.looked.read_at),
+        ("cautions-1, footing-1", before.1)
+    );
+    assert_eq!(
+        (done.looked.findings, done.looked.from_doubted_sources),
+        (3, 0)
+    );
+
+    // Caffeine and silybin share nothing that is held here, and that is all the answer says of them.
+    let silybin = t.id_of("silybin");
+    let ask = props! { "first" => caffeine.as_str(), "second" => silybin.as_str() };
+    let none = cautions(&ask, &*view).unwrap();
+    assert!(none.cautions.is_empty() && !none.cut_short, "{none:?}");
+    assert_eq!(none.read, [1, 1]);
+    let told = none.told.join(" ");
+    let found = format!(
+        "No caution was found here for caffeine and silybin. It looked for findings that both push one thing the same way, and a finding that one of them slows or speeds a part or process of the body that acts on the other, among 1 finding(s) read for caffeine and 1 for silybin, in what was held at write {}. That says what is held here, and not that the two are safe together.",
+        before.1
+    );
+    assert!(told.contains(&found), "{told}");
+    assert!(told.contains("That nothing more is shown is no proof that there is nothing more"));
+    assert!(told.contains("Whoever prescribed a medicine is the one to ask about it"));
+
+    // Nothing was saved by asking.
+    let view = t.view();
+    let after = (view.count_records(None).unwrap(), view.commit_number());
+    assert_eq!(after, before);
+}
+
+/// Case 7: something that findings say slows what breaks psilocin down raises a caution.
+#[test]
+fn what_slows_the_breakdown_of_psilocin_raises_a_caution() {
+    use Strength::{Cells, Unconfirmed};
+    let t = Trial::with_two_more();
+    let view = t.view();
+    let silybin = t.id_of("silybin");
+    let enzyme = t.id_of("UGT1A9");
+
+    let ask = props! { "first" => MUSHROOM, "second" => silybin.as_str() };
+    let done = cautions(&ask, &*view).unwrap();
+    let [caution] = &done.cautions[..] else {
+        panic!("one caution: {done:?}")
+    };
+    assert_eq!(
+        (
+            caution.kind,
+            caution.on.as_str(),
+            caution.direction.as_str()
+        ),
+        (Kind::Handles, enzyme.as_str(), "lowers")
+    );
+    assert_eq!(caution.handled, Some(0));
+    assert_eq!(
+        caution.says,
+        "A finding says that UGT1A9 acts on psilocin, and another that silybin lowers UGT1A9: that may change how much psilocin stays in the body. It is as strong as its weaker side, of which this is so: it was seen in cells only, or measured on the thing itself."
+    );
+    // The mushroom holds psilocybin, and the body makes psilocin of it: each step has its finding.
+    let [mushroom, thistle] = &caution.sides;
+    assert_eq!(mushroom.thing, PSILOCIN);
+    let hows: Vec<How> = mushroom.through.iter().map(|s| s.how).collect();
+    assert_eq!(hows, [How::Contains, How::Acts]);
+    let through: Vec<&str> = mushroom
+        .through
+        .iter()
+        .map(|s| s.shown[0].finding.as_str())
+        .collect();
+    assert_eq!(through, [t.findings[0].as_str(), t.findings[1].as_str()]);
+    assert_eq!(mushroom.shown[0].finding, t.findings[10]);
+    assert_eq!(thistle.shown[0].finding, t.findings[11]);
+    assert_eq!(thistle.shown[0].source, format!("src:{SILYBIN}"));
+    // Both sides were seen in cells only, and the caution says so.
+    assert_eq!(
+        (
+            mushroom.through[1].strength,
+            mushroom.strength,
+            thistle.strength,
+            caution.strength
+        ),
+        (Unconfirmed, Cells, Cells, Cells)
+    );
+    let told = done.told.join(" ");
+    assert!(
+        told.contains("What is shown for psilocin was studied on psilocin, and not on Psilocybe cubensis itself: Psilocybe cubensis contains psilocybin, and a finding says that psilocybin raises psilocin in the body."),
+        "{told}"
+    );
+    assert_eq!(
+        (done.looked.findings, done.looked.from_doubted_sources),
+        (4, 0)
+    );
+    // Asked the other way round, it is the same caution.
+    let ask = props! { "first" => silybin.as_str(), "second" => MUSHROOM };
+    let turned = cautions(&ask, &*view).unwrap();
+    assert_eq!(turned.cautions.len(), 1);
+    assert_eq!(turned.cautions[0].handled, Some(1));
+    assert_eq!(turned.cautions[0].says, caution.says);
+    // No answer says to give a medicine up.
+    for line in done.told.iter().chain(&turned.told).chain([&caution.says]) {
+        assert!(!line.to_lowercase().contains("stop"), "{line}");
+    }
 }

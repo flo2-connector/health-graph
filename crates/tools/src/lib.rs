@@ -8,16 +8,18 @@ use std::sync::Arc;
 
 use graph::{GraphError, Reader, Writer, WriterFacts};
 
+mod cautions;
 mod follow;
 mod paper;
 mod propose_finding;
 mod standing;
 mod thing;
+mod weighed;
 
-pub use follow::{
-    FOLLOW, Followed, ForGroup, How, Looked, NotFollowed, Path, Shown, Step, Strength, follow,
-};
+pub use cautions::{CAUTIONS, Caution, Cautioned, Kind, Side, cautions};
+pub use follow::{FOLLOW, Followed, ForGroup, Path, follow};
 pub use propose_finding::{NotSaved, Proposed, propose_finding};
+pub use weighed::{How, Looked, NotAnswered, Shown, Step, Strength};
 
 /// A design, as far as a tool is concerned.
 pub trait Keeps {

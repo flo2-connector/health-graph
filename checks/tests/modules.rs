@@ -238,8 +238,10 @@ fn no_more_modules_than_the_limit_cannot_be_tested_alone() {
     } in built()
     {
         let mut tests = code(&format!("crates/{module}/tests"));
-        if tests.contains("cases/mod.rs") {
-            tests += &code("checks/tests/cases");
+        for folder in ["cases", "proposals"] {
+            if tests.contains(&format!("{folder}/mod.rs")) {
+                tests += &code(&format!("checks/tests/{folder}"));
+            }
         }
         cannot.extend(not_alone(
             &module,

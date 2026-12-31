@@ -14,6 +14,7 @@ words = { path = "crates/words" }
 grading = { path = "crates/grading" }
 lookup = { path = "crates/lookup" }
 kinds = { path = "crates/kinds" }
+tools = { path = "crates/tools" }
 
 [workspace.package]
 version = "0.0.2"

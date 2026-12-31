@@ -207,7 +207,7 @@ fn concern_and_a_newer_version_are_told_apart() {
     );
     let reading = look_up(&doi("10.1002/14651858.cd003620.pub2"), DAY, &web);
     let newer = |said_as: &str, from: &str| Notice {
-        kind: NoticeKind::Other,
+        kind: NoticeKind::NewerVersion,
         said_as: said_as.into(),
         date: Some("2007-10-17".into()),
         doi: Some("10.1002/14651858.cd003620.pub3".into()),
@@ -378,8 +378,10 @@ fn a_kind_nobody_knows_is_never_passed_over() {
         ("expression-of-concern", NoticeKind::Concern),
         ("erratum", NoticeKind::Correction),
         ("Corrigendum", NoticeKind::Correction),
-        ("withdrawal", NoticeKind::Other),
-        ("partial_retraction", NoticeKind::Other),
+        ("withdrawal", NoticeKind::Withdrawal),
+        ("removal", NoticeKind::Withdrawal),
+        ("new_edition", NoticeKind::NewerVersion),
+        ("partial_retraction", NoticeKind::Withdrawal),
         ("retracion", NoticeKind::Other),
     ];
     for (word, kind) in kinds {
@@ -427,6 +429,7 @@ fn a_kind_nobody_knows_is_never_passed_over() {
         )
     };
     assert_eq!(pointing("Erratum in"), [NoticeKind::Correction]);
+    assert_eq!(pointing("Partial retraction in"), [NoticeKind::Withdrawal]);
     assert_eq!(pointing("Something new in"), [NoticeKind::Other]);
     // This paper is itself the notice, for another.
     assert_eq!(pointing("Retraction of"), []);

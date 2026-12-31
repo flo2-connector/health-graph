@@ -78,6 +78,8 @@ fn kind(said_as: &str) -> NoticeKind {
         "retraction" => NoticeKind::Retraction,
         "expression_of_concern" => NoticeKind::Concern,
         "correction" | "erratum" | "corrigendum" => NoticeKind::Correction,
+        "withdrawal" | "removal" | "partial_retraction" => NoticeKind::Withdrawal,
+        "new_version" | "new_edition" => NoticeKind::NewerVersion,
         _ => NoticeKind::Other,
     }
 }

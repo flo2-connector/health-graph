@@ -9,4 +9,4 @@ grading          :                              :            : says which grade 
 lookup           :                              : serde_json : says what the public registers hold of a DOI or PubMed id
 fetch            : lookup                       : reqwest    : asks Crossref and PubMed over the web
 kinds            : words grading schema graph   :            : the record types, and the rules of each kind of record
-planned tools    : lookup kinds graph           :            : what an agent can call, one file for each tool
+tools            : lookup kinds graph           :            : what an agent can call, one file for each tool

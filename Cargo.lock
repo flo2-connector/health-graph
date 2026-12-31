@@ -119,6 +119,8 @@ version = "0.0.2"
 dependencies = [
  "graph",
  "kinds",
+ "lookup",
+ "tools",
 ]
 
 [[package]]
@@ -1287,6 +1289,15 @@ checksum = "c9cc2678c2cdd569ef8215e2afd7954ada2ae20b4fdd2c5fe6139a3b02d105db"
 dependencies = [
  "rustls",
  "tokio",
+]
+
+[[package]]
+name = "tools"
+version = "0.0.2"
+dependencies = [
+ "graph",
+ "kinds",
+ "lookup",
 ]
 
 [[package]]

@@ -1,0 +1,39 @@
+{
+ "header": {
+  "type": "esummary",
+  "version": "0.3"
+ },
+ "result": {
+  "uids": [
+   "28353056"
+  ],
+  "28353056": {
+   "uid": "28353056",
+   "pubdate": "2017 Dec",
+   "title": "Pharmacokinetics of Escalating Doses of Oral Psilocybin in Healthy Adults.",
+   "pubtype": [
+    "Controlled Clinical Trial",
+    "Journal Article",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "articleids": [
+    {
+     "idtype": "pubmed",
+     "idtypen": 1,
+     "value": "28353056"
+    },
+    {
+     "idtype": "doi",
+     "idtypen": 3,
+     "value": "10.1007/s40262-017-0540-6"
+    },
+    {
+     "idtype": "pii",
+     "idtypen": 4,
+     "value": "10.1007/s40262-017-0540-6"
+    }
+   ],
+   "references": []
+  }
+ }
+}

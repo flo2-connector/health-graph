@@ -1,0 +1,36 @@
+{
+ "header": {
+  "type": "esummary",
+  "version": "0.3"
+ },
+ "result": {
+  "uids": [
+   "14615876"
+  ],
+  "14615876": {
+   "uid": "14615876",
+   "pubdate": "2004 Mar",
+   "title": "Acute psychological and physiological effects of psilocybin in healthy humans: a double-blind, placebo-controlled dose-effect study.",
+   "pubtype": [
+    "Clinical Trial",
+    "Comparative Study",
+    "Journal Article",
+    "Randomized Controlled Trial",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "articleids": [
+    {
+     "idtype": "pubmed",
+     "idtypen": 1,
+     "value": "14615876"
+    },
+    {
+     "idtype": "doi",
+     "idtypen": 3,
+     "value": "10.1007/s00213-003-1640-6"
+    }
+   ],
+   "references": []
+  }
+ }
+}

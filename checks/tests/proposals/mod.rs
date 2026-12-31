@@ -122,6 +122,8 @@ fn call(doi: &str) -> Properties {
     props! { "doi" => doi, "study_kind" => "randomized_trial", "read" => "full_text", "funder" => "a public body",
     "statement" => "Exercise and systolic blood pressure", "wording" => "changes", "direction" => "lowers",
     "seen_in" => "people", "holds_for" => "2008 to 2010", "who_was_studied" => "adults with high blood pressure",
+    "sex_studied" => "both", "age_youngest" => 18i64, "age_oldest" => 75i64, "reported_apart" => "neither",
+    "left_out" => "people with heart disease", "given_as" => "supervised training", "setting" => "a sports centre",
     "how_many" => 154i64, "exposure" => "150 minutes a week", "compared_with" => "no training",
     "duration" => "24 weeks", "other_explanations" => "randomized", "effect" => -5.0,
     "about" => exercise(), "on" => pressure() }
@@ -690,6 +692,253 @@ pub fn a_later_look_moves_a_standing_one_way<D: Holds>() {
     assert_eq!(look(&thistle_with("retraction")), "reinstated");
 }
 
+fn id(id: &str) -> Value {
+    map(props! { "id" => id })
+}
+/// A measurement made on the thing itself: what a mushroom holds.
+fn measured(doi: &str) -> Properties {
+    props! { "doi" => doi, "study_kind" => "lab_study", "read" => "full_text", "funder" => "a public body",
+    "statement" => "Dried caps held the compound", "wording" => "linked_with", "direction" => "contains",
+    "seen_in" => "the_thing_itself", "holds_for" => "not stated", "studied_in" => "dried caps",
+    "amount" => "about 1 % of dry weight",
+    "about" => map(props! { "type" => "Substance", "name" => "a mushroom", "kind" => "whole_species" }),
+    "on" => map(props! { "type" => "Substance", "name" => "a compound", "kind" => "compound" }) }
+}
+/// That one part of the body is part of another, as a paper shows it.
+fn nested(doi: &str, part: Value, whole: Value) -> Properties {
+    props! { "doi" => doi, "study_kind" => "other_trial", "read" => "full_text", "funder" => "a public body",
+    "statement" => "The one was found in the other", "wording" => "linked_with", "direction" => "part_of",
+    "seen_in" => "people", "holds_for" => "not stated", "who_was_studied" => "healthy adults",
+    "about" => part, "on" => whole }
+}
+fn part(name: &str, size: &str) -> Value {
+    map(props! { "type" => "BodyPart", "name" => name, "size" => size })
+}
+
+/// Build 2 (a): what a thing contains is a finding with its source, and the link names it.
+pub fn what_a_thing_contains_is_saved_as_a_finding_with_its_link<D: Holds>() {
+    let d = D::with(None);
+    let web = thistle();
+    let refused = |call: Properties| propose(&d, &call, &web).unwrap_err().to_string();
+    assert!(
+        refused(with(call(THISTLE), "amount", "a lot"))
+            .contains("goes with the `direction` `contains`")
+    );
+    assert!(
+        refused(with(measured(THISTLE), "about", exercise()))
+            .contains("has a Substance under `about` and under `on`")
+    );
+    assert!(web.asked.borrow().is_empty());
+
+    let done = propose(&d, &measured(THISTLE), &web).unwrap();
+    let ends = ["sub:a-mushroom", "sub:a-compound"];
+    assert_eq!(done.linked, [format!("{} CONTAINS {}", ends[0], ends[1])]);
+    assert!(done.missing.is_empty(), "{done:?}");
+    let shown = || {
+        let link = d
+            .view()
+            .link("CONTAINS", ends[0], ends[1])
+            .unwrap()
+            .unwrap();
+        let text = |name: &str| link.properties[name].as_str().unwrap().to_string();
+        (text("shown_by"), text("amount"))
+    };
+    assert_eq!(
+        shown(),
+        (done.finding.clone(), "about 1 % of dry weight".into())
+    );
+
+    // A second paper on the same two is a second finding, and the link stays as it was.
+    let second = with(
+        with(measured(RETRACTED), "about", id(ends[0])),
+        "on",
+        id(ends[1]),
+    );
+    let before = count(&d);
+    let why = propose(&d, &second, &retracted()).unwrap_err().to_string();
+    assert!(why.contains("is held already, with the amount"), "{why}");
+    assert_eq!(count(&d), before);
+    let mut second = second;
+    second.remove("amount");
+    let again = propose(&d, &second, &retracted()).unwrap();
+    assert!(
+        again.linked.is_empty() && again.finding != done.finding,
+        "{again:?}"
+    );
+    assert_eq!(shown().0, done.finding);
+}
+
+/// Build 2 (b): parts of the body are nested, each step with its source, and never in a ring.
+pub fn parts_of_the_body_are_nested_with_a_source_and_never_in_a_ring<D: Holds>() {
+    let d = D::with(None);
+    let call = nested(
+        THISTLE,
+        part("liver", "organ"),
+        part("digestive system", "system"),
+    );
+    let done = propose(&d, &call, &thistle()).unwrap();
+    assert_eq!(done.linked, ["bod:liver PART_OF bod:digestive-system"]);
+    assert!(done.missing.is_empty(), "{done:?}");
+    // What an organ does is a process inside it.
+    let call = nested(RETRACTED, part("making bile", "process"), id("bod:liver"));
+    let done = propose(&d, &call, &retracted()).unwrap();
+    assert_eq!(done.linked, ["bod:making-bile PART_OF bod:liver"]);
+    assert_eq!(done.made[0], "bod:making-bile");
+
+    let before = count(&d);
+    let ring = nested(THISTLE, id("bod:digestive-system"), id("bod:making-bile"));
+    let why = propose(&d, &ring, &thistle()).unwrap_err().to_string();
+    assert!(
+        why.contains("holds bod:making-bile already") && why.contains("Nothing was saved"),
+        "{why}"
+    );
+    assert_eq!(count(&d), before);
+    assert!(
+        d.view()
+            .link("PART_OF", "bod:digestive-system", "bod:making-bile")
+            .unwrap()
+            .is_none()
+    );
+}
+
+/// Build 2 (c): an outcome names the part of the body it measures, or says that it measures none.
+pub fn an_outcome_names_the_part_it_measures<D: Holds>() {
+    let d = D::with(None);
+    let outcome = |more: Properties| {
+        let mut on = props! { "type" => "Outcome", "name" => "systolic blood pressure", "better" => "lower" };
+        on.extend(more);
+        map(on)
+    };
+    let web = thistle();
+    let refused = |field: &str, thing: Value| {
+        let why = propose(&d, &with(call(THISTLE), field, thing), &web)
+            .unwrap_err()
+            .to_string();
+        assert!(web.asked.borrow().is_empty(), "{why}");
+        why
+    };
+    let circulation = || part("circulation", "system");
+    let both = props! { "measures" => circulation(), "no_single_part" => true };
+    assert!(refused("on", outcome(both)).contains("one or the other"));
+    let factor = props! { "type" => "Factor", "name" => "exercise", "measures" => circulation() };
+    assert!(refused("about", map(factor)).contains("said of an Outcome"));
+    assert!(
+        refused("on", outcome(props! { "measures" => exercise() }))
+            .contains("`on.measures` is a BodyPart")
+    );
+
+    let whole = with(
+        call(THISTLE),
+        "on",
+        outcome(props! { "measures" => circulation() }),
+    );
+    let done = propose(&d, &whole, &web).unwrap();
+    assert_eq!(
+        done.linked,
+        ["out:systolic-blood-pressure MEASURES bod:circulation"]
+    );
+    assert_eq!(
+        done.made[..3],
+        [
+            "fac:exercise",
+            "bod:circulation",
+            "out:systolic-blood-pressure"
+        ]
+    );
+
+    // A part named twice in one call is made once.
+    let rate = props! { "type" => "Outcome", "name" => "heart rate", "better" => "depends", "measures" => part("heart", "organ") };
+    let twice = with(
+        with(call(RETRACTED), "about", part("heart", "organ")),
+        "on",
+        map(rate),
+    );
+    let done = propose(&d, &twice, &retracted()).unwrap();
+    assert_eq!(done.made[..2], ["bod:heart", "out:heart-rate"]);
+    assert_eq!(done.linked, ["out:heart-rate MEASURES bod:heart"]);
+
+    // A score on a questionnaire measures no single part, and says so. The part is held by now, and is used.
+    let score = props! { "type" => "Outcome", "name" => "a questionnaire score", "better" => "lower", "no_single_part" => true };
+    let done = propose(
+        &d,
+        &with(again(call(RETRACTED)), "on", map(score)),
+        &retracted(),
+    )
+    .unwrap();
+    assert!(done.linked.is_empty(), "{done:?}");
+    let kept = d
+        .view()
+        .record("Outcome", "out:a-questionnaire-score")
+        .unwrap()
+        .unwrap();
+    assert_eq!(kept.properties["no_single_part"], Value::Bool(true));
+}
+
+/// Build 2 (d): a finding says who or what was studied in the fields of its kind of study.
+pub fn a_finding_says_who_was_studied_in_the_fields_of_its_kind<D: Holds>() {
+    let d = D::with(None);
+    let mut lab = call(THISTLE);
+    for people in [
+        "who_was_studied",
+        "sex_studied",
+        "age_youngest",
+        "age_oldest",
+        "reported_apart",
+        "left_out",
+        "given_as",
+        "setting",
+        "how_many",
+        "compared_with",
+        "duration",
+        "other_explanations",
+        "effect",
+    ] {
+        lab.remove(people);
+    }
+    lab.extend(
+        props! { "study_kind" => "lab_study", "wording" => "linked_with", "seen_in" => "cells" },
+    );
+    // A laboratory study is asked which cells, and not how many people.
+    assert_eq!(
+        propose(&d, &lab, &thistle()).unwrap().missing,
+        ["studied_in"]
+    );
+    let lab = again(with(lab, "studied_in", "human liver cells"));
+    assert!(propose(&d, &lab, &thistle()).unwrap().missing.is_empty());
+    let before = count(&d);
+    let why = propose(&d, &with(lab, "sex_studied", "men"), &thistle())
+        .unwrap_err()
+        .to_string();
+    assert!(
+        why.contains("is said of people") && why.contains("Nothing was saved"),
+        "{why}"
+    );
+    assert_eq!(count(&d), before);
+
+    let mut thin = again(call(RETRACTED));
+    for said in ["sex_studied", "age_youngest", "age_oldest", "setting"] {
+        thin.remove(said);
+    }
+    let done = propose(&d, &thin, &retracted()).unwrap();
+    assert_eq!(done.missing, ["sex_studied", "ages", "setting"]);
+    let said = with(with(thin, "sex_studied", "men"), "ages_not_stated", true);
+    let done = propose(&d, &said, &retracted()).unwrap();
+    assert_eq!(done.missing, ["setting"]);
+    let kept = d.view().record("Finding", &done.finding).unwrap().unwrap();
+    assert_eq!(
+        kinds::studied(&kept, Some("men"), None),
+        kinds::Studied::Yes
+    );
+    assert_eq!(
+        kinds::studied(&kept, Some("women"), None),
+        kinds::Studied::No
+    );
+    assert_eq!(
+        kinds::studied(&kept, Some("men"), Some(45)),
+        kinds::Studied::NotSaid
+    );
+}
+
 macro_rules! every_proposal {
     ($design:ty) => {
         proposals::every_proposal!($design:
@@ -703,7 +952,10 @@ macro_rules! every_proposal {
             a_refusal_at_the_last_step_leaves_nothing only_the_number_is_asked_and_no_batch_is_open_meanwhile
             a_newer_version_does_not_count_against_a_paper_and_is_named
             a_paper_taken_back_by_another_name_is_questioned
-            a_retraction_with_no_notice_or_no_day_named_is_kept_all_the_same a_later_look_moves_a_standing_one_way);
+            a_retraction_with_no_notice_or_no_day_named_is_kept_all_the_same a_later_look_moves_a_standing_one_way
+            what_a_thing_contains_is_saved_as_a_finding_with_its_link
+            parts_of_the_body_are_nested_with_a_source_and_never_in_a_ring an_outcome_names_the_part_it_measures
+            a_finding_says_who_was_studied_in_the_fields_of_its_kind);
     };
     ($design:ty: $($case:ident)*) => { $(#[test] fn $case() { proposals::$case::<$design>(); })* };
 }

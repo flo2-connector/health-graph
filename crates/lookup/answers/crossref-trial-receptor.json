@@ -1,0 +1,37 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1038/s41386-019-0324-9",
+  "type": "journal-article",
+  "title": [
+   "Psychedelic effects of psilocybin correlate with serotonin 2A receptor occupancy and plasma psilocin levels"
+  ],
+  "published": {
+   "date-parts": [
+    [
+     2019,
+     1,
+     26
+    ]
+   ]
+  },
+  "updated-by": [
+   {
+    "DOI": "10.1038/s41386-019-0360-5",
+    "type": "correction",
+    "source": "publisher",
+    "label": "Correction",
+    "updated": {
+     "date-parts": [
+      [
+       2019,
+       3,
+       8
+      ]
+     ]
+    }
+   }
+  ]
+ }
+}

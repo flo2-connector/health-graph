@@ -5,7 +5,7 @@ use graph::{ById, Properties, Reader, Value};
 
 use crate::propose_finding::NotSaved;
 
-/// Each kind of thing, and how its ids start. An outcome is acted on, and does not act.
+/// Each kind of thing, and how its ids start.
 const KINDS: [(&str, &str); 4] = [
     ("Substance", "sub"),
     ("Factor", "fac"),
@@ -13,12 +13,26 @@ const KINDS: [(&str, &str); 4] = [
     ("Outcome", "out"),
 ];
 
+/// Under an outcome: the part of the body it is a measure of.
+const MEASURES: &str = "on.measures";
+
+/// The kinds a field takes. An outcome is acted on and does not act, and what an outcome measures is a part of the body.
+fn kinds_of(field: &str) -> &'static [(&'static str, &'static str)] {
+    match field {
+        "on" => &KINDS,
+        MEASURES => &KINDS[2..3],
+        _ => &KINDS[..3],
+    }
+}
+
 #[derive(Debug)]
 pub struct Thing {
     pub kind: &'static str,
     pub id: String,
     /// What to make it with, when it is not held.
     pub make: Option<Properties>,
+    /// For an outcome that is made: the part of the body it measures.
+    pub measures: Option<Box<Thing>>,
 }
 
 fn same_name(text: &str) -> String {
@@ -44,7 +58,7 @@ pub fn free_id(reader: &dyn Reader, id: &str) -> Result<String, NotSaved> {
     }
 }
 
-/// `field` is `about` or `on`: what the caller gave there, and what the refusal calls it.
+/// `field` is `about`, `on` or `on.measures`: what the caller gave there, and what the refusal calls it.
 pub fn thing(reader: &dyn Reader, field: &str, given: &Value) -> Result<Thing, NotSaved> {
     let bad = |why: String| NotSaved::BadAsk(format!("`{field}` {why}"));
     let Value::Map(given) = given else {
@@ -60,13 +74,15 @@ pub fn thing(reader: &dyn Reader, field: &str, given: &Value) -> Result<Thing, N
             .filter(|t| !t.is_empty())
     };
     let allowed = |kind: &str| {
-        let kind = KINDS
+        let kinds = kinds_of(field);
+        kinds
             .iter()
-            .find(|(k, _)| *k == kind && (field == "on" || *k != "Outcome"));
-        kind.copied().ok_or_else(|| {
-            let outcome = if field == "on" { ", Outcome" } else { "" };
-            bad(format!("is a Substance, Factor, BodyPart{outcome}"))
-        })
+            .find(|(k, _)| *k == kind)
+            .copied()
+            .ok_or_else(|| {
+                let names: Vec<&str> = kinds.iter().map(|(k, _)| *k).collect();
+                bad(format!("is a {}", names.join(", ")))
+            })
     };
     if given.contains_key("id") {
         let id = text("id")
@@ -80,6 +96,7 @@ pub fn thing(reader: &dyn Reader, field: &str, given: &Value) -> Result<Thing, N
             kind: allowed(&held.record_type)?.0,
             id: held.id,
             make: None,
+            measures: None,
         });
     }
     let (kind, prefix) = allowed(text("type").unwrap_or_default())?;
@@ -123,6 +140,19 @@ pub fn thing(reader: &dyn Reader, field: &str, given: &Value) -> Result<Thing, N
     let mut make: Properties = given.iter().map(|(k, v)| (k.clone(), v.clone())).collect();
     make.remove("type");
     make.remove("different_from");
+    let measures = match make.remove("measures") {
+        None => None,
+        Some(_) if kind != "Outcome" => {
+            return Err(bad("has `measures`, which is said of an Outcome".into()));
+        }
+        Some(_) if make.get("no_single_part").and_then(Value::as_bool) == Some(true) => {
+            return Err(bad(
+                "names a part under `measures` and says `no_single_part`. It is one or the other"
+                    .into(),
+            ));
+        }
+        Some(part) => Some(Box::new(thing(reader, MEASURES, &part)?)),
+    };
     make.insert("name".into(), name.into());
     if let Some(who) = ["by", "through"]
         .into_iter()
@@ -134,5 +164,6 @@ pub fn thing(reader: &dyn Reader, field: &str, given: &Value) -> Result<Thing, N
         kind,
         id: free_id(reader, &format!("{prefix}:{slug}"))?,
         make: Some(make),
+        measures,
     })
 }

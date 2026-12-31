@@ -17,15 +17,24 @@ use crate::standing::{found, not_reached, told};
 use crate::thing::{Thing, free_id, thing};
 
 /// What a finding says, as the caller gives it. The first five are needed.
-const FINDING: [&str; 14] = [
+const FINDING: [&str; 23] = [
     "statement",
     "wording",
     "direction",
     "seen_in",
     "holds_for",
     "who_was_studied",
+    "sex_studied",
+    "age_youngest",
+    "age_oldest",
+    "ages_not_stated",
+    "reported_apart",
+    "left_out",
+    "studied_in",
     "how_many",
     "exposure",
+    "given_as",
+    "setting",
     "compared_with",
     "duration",
     "other_explanations",
@@ -54,6 +63,8 @@ pub struct Proposed {
     pub made: Vec<String>,
     /// Records already held, and used again.
     pub used: Vec<String>,
+    /// The links made that say what a thing is made of or measures, each as `from LINK to`.
+    pub linked: Vec<String>,
     /// How the source stands now.
     pub standing: String,
     /// The registers that hold the paper, and the day they were asked.
@@ -177,7 +188,7 @@ impl<'a> Ask<'a> {
                 n if n.starts_with("standing") => "a look in the registers",
                 "proposed_by" | "confirmed_by" | "confirmed_on" | "by" | "through" => "the sign-in",
                 "state" => "the rules: a new finding waits for review",
-                "about" | "on" => continue,
+                "about" | "on" | "amount" => continue,
                 n if FINDING.contains(&n) || PAPER.contains(&n) => continue,
                 n => return bad(format!("There is no field `{n}` here")),
             };
@@ -213,6 +224,17 @@ impl<'a> Ask<'a> {
         let (true, Some(kind), Some(read)) = (lacks.is_empty(), kind, read) else {
             return bad(format!("The call needs {}", lacks.join(", ")));
         };
+        let contains = asked.get("direction").and_then(Value::as_str) == Some("contains");
+        match asked.get("amount") {
+            None | Some(Value::Null) => {}
+            Some(Value::String(_)) if contains => {}
+            Some(Value::String(_)) => {
+                return bad(
+                    "`amount` is how much of one substance another holds, so it goes with the `direction` `contains`".into(),
+                );
+            }
+            Some(_) => return bad("`amount` is text".into()),
+        }
         Ok(Ask {
             asked,
             number: number.map_err(NotSaved::BadAsk)?,
@@ -233,6 +255,20 @@ impl<'a> Ask<'a> {
         }
     }
 
+    /// The link that says what a thing is made of, when the finding shows one, and the kind of record it joins.
+    fn made_of(&self) -> Option<(&'static str, &'static str)> {
+        let way = self.asked.get("direction").and_then(Value::as_str)?;
+        let (link, _) = kinds::MADE_OF.iter().find(|(_, w)| *w == way)?;
+        Some((
+            *link,
+            if *link == "CONTAINS" {
+                "Substance"
+            } else {
+                "BodyPart"
+            },
+        ))
+    }
+
     /// What acts, and what it acts on.
     fn things(&self, reader: &dyn Reader) -> Result<[Thing; 2], NotSaved> {
         let find = |field: &str| thing(reader, field, &self.asked[field]);
@@ -243,7 +279,49 @@ impl<'a> Ask<'a> {
                 about.id
             )));
         }
+        if let Some((_, kind)) = self
+            .made_of()
+            .filter(|(_, k)| [about.kind, on.kind] != [*k, *k])
+        {
+            return Err(NotSaved::BadAsk(format!(
+                "A finding with the `direction` `{}` has a {kind} under `about` and under `on`",
+                self.asked["direction"].as_str().unwrap_or_default()
+            )));
+        }
         Ok([about, on])
+    }
+
+    /// Make what is not held, a part before the outcome that measures it, and nothing twice.
+    fn keep(
+        thing: &Thing,
+        batch: &mut dyn Writer,
+        facts: &WriterFacts,
+        done: &mut Proposed,
+    ) -> Result<(), NotSaved> {
+        if done.made.contains(&thing.id) || done.used.contains(&thing.id) {
+            return Ok(());
+        }
+        if let Some(part) = &thing.measures {
+            Self::keep(part, batch, facts, done)?;
+        }
+        let Some(make) = &thing.make else {
+            done.used.push(thing.id.clone());
+            return Ok(());
+        };
+        batch.put_record(
+            thing.kind,
+            &thing.id,
+            credited(make.clone(), facts),
+            Expect::New,
+        )?;
+        done.made.push(thing.id.clone());
+        if let Some(part) = &thing.measures {
+            let by = credited(Properties::new(), facts);
+            batch.put_link("MEASURES", thing.kind, &thing.id, part.kind, &part.id, by)?;
+            done.linked
+                .push(format!("{} MEASURES {}", thing.id, part.id));
+        }
+        Ok(())
     }
 
     fn save(
@@ -266,17 +344,7 @@ impl<'a> Ask<'a> {
             ..Proposed::default()
         };
         for thing in &things {
-            if let Some(make) = &thing.make {
-                batch.put_record(
-                    thing.kind,
-                    &thing.id,
-                    credited(make.clone(), facts),
-                    Expect::New,
-                )?;
-                done.made.push(thing.id.clone());
-            } else {
-                done.used.push(thing.id.clone());
-            }
+            Self::keep(thing, batch, facts, &mut done)?;
         }
         let source = paper.keep(batch, &self.told, reading, facts, &mut done)?;
 
@@ -309,6 +377,20 @@ impl<'a> Ask<'a> {
                 to,
                 credited(Properties::new(), facts),
             )?;
+        }
+        if let Some((link, kind)) = self.made_of() {
+            let amount = self.asked.get("amount").filter(|a| !a.is_null());
+            if batch.link(link, &about.id, &on.id)?.is_none() {
+                let mut says: Properties = [("shown_by".to_string(), id.as_str().into())].into();
+                says.extend(amount.map(|a| ("amount".to_string(), a.clone())));
+                batch.put_link(link, kind, &about.id, kind, &on.id, credited(says, facts))?;
+                done.linked.push(format!("{} {link} {}", about.id, on.id));
+            } else if amount.is_some() {
+                return Err(NotSaved::BadAsk(format!(
+                    "{} {link} {} is held already, with the amount it was given. Leave `amount` out, and this finding is kept beside the one that shows it",
+                    about.id, on.id
+                )));
+            }
         }
         done.made.push(id.clone());
         done.finding = id;

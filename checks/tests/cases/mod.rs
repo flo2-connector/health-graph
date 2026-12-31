@@ -3,8 +3,10 @@
 
 use std::sync::Arc;
 
-use graph::{Established, Expect, GraphError, Properties, Reader, Writer, WriterFacts, props};
-use kinds::credited;
+use graph::{
+    Established, Expect, GraphError, Properties, Reader, Value, Writer, WriterFacts, props,
+};
+use kinds::{Studied, credited, studied};
 
 pub trait Holds {
     type Batch: Writer;
@@ -73,6 +75,8 @@ fn source(n: usize, kind: &str) -> Properties {
 fn finding(wording: &str, way: &str) -> Properties {
     props! { "statement" => "Exercise and systolic blood pressure", "wording" => wording, "direction" => way,
     "seen_in" => "people", "proposed_by" => ANA, "holds_for" => "2012 to 2019", "who_was_studied" => "adults with high blood pressure",
+    "sex_studied" => "both", "age_youngest" => 18i64, "age_oldest" => 75i64, "reported_apart" => "neither",
+    "left_out" => "people with heart disease", "given_as" => "supervised training", "setting" => "a sports centre",
     "how_many" => 200i64, "exposure" => "150 minutes a week", "compared_with" => "no training",
     "duration" => "12 weeks", "other_explanations" => "randomized", "effect" => -5.0 }
 }
@@ -548,6 +552,263 @@ pub fn a_retracted_source_stays_and_its_claims_fall<D: Holds>() {
     assert!(told(&d, "Claim", "clm:a").contains("src:1 is retracted: made-up data"));
 }
 
+/// A finding is asked what its kind of study should say, and no more.
+pub fn what_is_missing_fits_the_kind_of_study<D: Holds>() {
+    let d = D::new();
+    things(&d);
+    let mut thin = finding("changes", "lowers");
+    for said in [
+        "sex_studied",
+        "age_youngest",
+        "age_oldest",
+        "left_out",
+        "setting",
+    ] {
+        thin.remove(said);
+    }
+    proposed(&d, 1, "std:a", "randomized_trial", thin);
+    let change = |id: &str, p: Properties| by(&d, ANA, |h| h.change("Finding", id, p));
+    assert!(told(&d, "Finding", "fnd:1").contains("\"sex_studied, ages, left_out, setting\""));
+    // That the paper gives none is an answer too.
+    change(
+        "fnd:1",
+        props! { "sex_studied" => "not_stated", "ages_not_stated" => true },
+    )
+    .unwrap();
+    assert!(told(&d, "Finding", "fnd:1").contains("\"left_out, setting\""));
+
+    let lab = props! { "statement" => "An enzyme and a compound", "wording" => "linked_with", "direction" => "acts_on",
+    "seen_in" => "cells", "proposed_by" => ANA, "holds_for" => "not stated", "exposure" => "added in the laboratory" };
+    proposed(&d, 2, "std:b", "lab_study", lab);
+    assert!(told(&d, "Finding", "fnd:2").contains("\"studied_in\""));
+    change("fnd:2", props! { "studied_in" => "human liver cells" }).unwrap();
+    assert!(!told(&d, "Finding", "fnd:2").contains("incomplete"));
+
+    for (field, value) in [
+        ("sex_studied", Value::from("men")),
+        ("age_oldest", 40i64.into()),
+        ("ages_not_stated", true.into()),
+        ("left_out", "children".into()),
+    ] {
+        let p: Properties = [(field.to_string(), value)].into();
+        assert!(
+            why(change("fnd:2", p)).contains("is said of people"),
+            "{field}"
+        );
+    }
+    assert!(why(change("fnd:1", props! { "studied_in" => "rats" })).contains("`who_was_studied`"));
+    assert!(why(change("fnd:1", props! { "age_youngest" => 20i64 })).contains("not both"));
+    assert!(
+        why(change("fnd:1", props! { "ages_not_stated" => false })).contains("true or left out")
+    );
+    proposed(
+        &d,
+        3,
+        "std:c",
+        "randomized_trial",
+        finding("changes", "lowers"),
+    );
+    assert!(why(change("fnd:3", props! { "age_oldest" => 17i64 })).contains("not above"));
+}
+
+/// Whether a group was among those studied, such as men of about 45.
+pub fn a_finding_says_whether_a_group_was_studied<D: Holds>() {
+    let d = D::new();
+    things(&d);
+    let whole = finding("changes", "lowers");
+    let mut silent = whole.clone();
+    silent.remove("sex_studied");
+    silent.remove("age_youngest");
+    silent.remove("age_oldest");
+    let mut older = whole.clone();
+    older.remove("age_oldest");
+    let women = with(whole.clone(), "sex_studied", "women");
+    let lab = props! { "statement" => "In cells", "wording" => "linked_with", "direction" => "acts_on",
+    "seen_in" => "cells", "proposed_by" => ANA, "holds_for" => "not stated" };
+    let unsaid = with(whole.clone(), "sex_studied", "not_stated");
+    for (n, f) in [whole, silent, older, women, lab, unsaid]
+        .into_iter()
+        .enumerate()
+    {
+        proposed(&d, n, "std:a", "randomized_trial", f);
+    }
+    let asked = |n: usize, sex: Option<&str>, age: Option<i64>| {
+        let finding = d
+            .view()
+            .record("Finding", &format!("fnd:{n}"))
+            .unwrap()
+            .unwrap();
+        studied(&finding, sex, age)
+    };
+    let men = Some("men");
+    // Men and women of 18 to 75.
+    assert_eq!(asked(0, men, Some(45)), Studied::Yes);
+    assert_eq!(asked(0, men, Some(80)), Studied::No);
+    assert_eq!(asked(0, None, Some(17)), Studied::No);
+    // It says neither.
+    assert_eq!(asked(1, men, Some(45)), Studied::NotSaid);
+    assert_eq!(asked(1, men, None), Studied::NotSaid);
+    assert_eq!(asked(1, None, None), Studied::Yes);
+    assert_eq!(asked(0, None, Some(18)), Studied::Yes);
+    assert_eq!(asked(0, None, Some(75)), Studied::Yes);
+    assert_eq!(asked(0, None, Some(76)), Studied::No);
+    assert_eq!(asked(5, men, None), Studied::NotSaid);
+    // Adults of 18 and over.
+    assert_eq!(asked(2, Some("women"), Some(90)), Studied::Yes);
+    assert_eq!(asked(3, men, Some(45)), Studied::No);
+    assert_eq!(asked(3, Some("women"), Some(45)), Studied::Yes);
+    // No people at all.
+    assert_eq!(asked(4, None, None), Studied::No);
+}
+
+/// What a substance contains, and what a part of the body is part of, is entered with the finding that shows it.
+pub fn what_a_thing_is_made_of_is_shown_by_a_finding<D: Holds>() {
+    let d = D::new();
+    things(&d);
+    fn shows<B: Writer>(h: &mut Hand<B>, n: usize, way: &str, kind: &str, ends: [&str; 2]) -> R {
+        let (s, id) = (format!("src:{n}"), format!("fnd:{n}"));
+        h.put("Source", &s, source(n, "lab_study"))?;
+        // A part of the body was found in people, and what a mushroom holds was measured on the mushroom.
+        let (seen_in, field, studied) = match way {
+            "part_of" => ("people", "who_was_studied", "healthy adults"),
+            _ => ("the_thing_itself", "studied_in", "dried samples"),
+        };
+        let says = props! { "statement" => "One holds the other", "wording" => "linked_with", "direction" => way,
+        "seen_in" => seen_in, "proposed_by" => ANA, "holds_for" => "not stated", field => studied };
+        h.put("Finding", &id, says)?;
+        h.link("FROM", ("Finding", &id), ("Source", &s), props! {})?;
+        h.link("ABOUT", ("Finding", &id), (kind, ends[0]), props! {})?;
+        h.link("ON", ("Finding", &id), (kind, ends[1]), props! {})
+    }
+    by(&d, ANA, |h| {
+        h.put(
+            "Substance",
+            "sub:mushroom",
+            props! { "name" => "a mushroom", "kind" => "whole_species" },
+        )?;
+        h.put(
+            "Substance",
+            "sub:compound",
+            props! { "name" => "a compound", "kind" => "compound" },
+        )?;
+        for (id, size) in [
+            ("bod:system", "system"),
+            ("bod:organ", "organ"),
+            ("bod:process", "process"),
+        ] {
+            h.put("BodyPart", id, props! { "name" => id, "size" => size })?;
+        }
+        shows(
+            h,
+            1,
+            "contains",
+            "Substance",
+            ["sub:mushroom", "sub:compound"],
+        )?;
+        shows(h, 2, "part_of", "BodyPart", ["bod:organ", "bod:system"])?;
+        shows(h, 3, "part_of", "BodyPart", ["bod:process", "bod:organ"])?;
+        shows(h, 4, "part_of", "BodyPart", ["bod:system", "bod:process"])?;
+        // One that names no source.
+        let bare = props! { "statement" => "One holds the other", "wording" => "linked_with", "direction" => "contains",
+        "seen_in" => "the_thing_itself", "proposed_by" => ANA, "holds_for" => "not stated" };
+        h.put("Finding", "fnd:5", bare)?;
+        h.link("ABOUT", ("Finding", "fnd:5"), ("Substance", "sub:mushroom"), props! {})?;
+        h.link("ON", ("Finding", "fnd:5"), ("Substance", "sub:compound"), props! {})
+    })
+    .unwrap();
+    let link = |link: &str, kind: &str, ends: [&str; 2], p: Properties| {
+        by(&d, ANA, |h| {
+            h.link(link, (kind, ends[0]), (kind, ends[1]), p)
+        })
+    };
+    let contains = |ends: [&str; 2], p: Properties| link("CONTAINS", "Substance", ends, p);
+    let pair = ["sub:mushroom", "sub:compound"];
+    assert!(why(contains(pair, props! { "amount" => "a lot" })).contains("on nobody's word"));
+    assert!(why(contains(pair, props! { "shown_by" => "fnd:99" })).contains("on nobody's word"));
+    assert!(
+        why(contains(pair, props! { "shown_by" => "fnd:2" })).contains("does not say `contains`")
+    );
+    let shown = props! { "shown_by" => "fnd:1", "amount" => "about 1 % of dry weight" };
+    assert!(
+        why(contains(["sub:compound", "sub:mushroom"], shown.clone())).contains("another pair")
+    );
+    contains(pair, shown).unwrap();
+    assert!(why(contains(pair, props! { "shown_by" => "fnd:5" })).contains("fnd:5 has no source"));
+    // The finding that shows it stays.
+    assert!(
+        why(by(&d, ANA, |h| h
+            .batch
+            .delete_record("Finding", "fnd:1")
+            .map(drop)))
+        .contains("is shown by it")
+    );
+    // What a thing is made of is neither for a claim nor against it, though it was seen in people.
+    by(&d, BEN, |h| h.change("Finding", "fnd:2", yes(BEN))).unwrap();
+    by(&d, ANA, |h| {
+        let says = props! { "statement" => "The organ acts on the system", "direction" => "acts_on", "proposed_by" => ANA };
+        h.put("Claim", "clm:m", says)?;
+        h.link("ABOUT", ("Claim", "clm:m"), ("BodyPart", "bod:organ"), props! {})?;
+        h.link("ON", ("Claim", "clm:m"), ("BodyPart", "bod:system"), props! {})?;
+        h.link("RESTS_ON", ("Claim", "clm:m"), ("Finding", "fnd:2"), props! {})
+    })
+    .unwrap();
+    assert!(told(&d, "Claim", "clm:m").contains("0 for, 0 against"));
+
+    let part = |ends: [&str; 2], n: usize| {
+        link(
+            "PART_OF",
+            "BodyPart",
+            ends,
+            props! { "shown_by" => format!("fnd:{n}") },
+        )
+    };
+    part(["bod:organ", "bod:system"], 2).unwrap();
+    part(["bod:process", "bod:organ"], 3).unwrap();
+    assert!(why(part(["bod:system", "bod:process"], 4)).contains("holds bod:process already"));
+
+    // It joins two things of one kind, and is no evidence for a claim.
+    let odd = by(&d, ANA, |h| {
+        let says = props! { "statement" => "Exercise holds a compound", "wording" => "linked_with", "direction" => "contains",
+        "seen_in" => "the_thing_itself", "proposed_by" => ANA, "holds_for" => "not stated" };
+        h.put("Finding", "fnd:9", says)?;
+        h.link(
+            "ABOUT",
+            ("Finding", "fnd:9"),
+            ("Factor", "fac:exercise"),
+            props! {},
+        )
+    });
+    assert!(why(odd).contains("joins two records of type Substance"));
+}
+
+/// An outcome names the part of the body it measures, or says that it measures no single part.
+pub fn an_outcome_measures_a_part_or_says_it_measures_none<D: Holds>() {
+    let d = D::new();
+    things(&d);
+    by(&d, ANA, |h| {
+        h.put("BodyPart", "bod:circulation", props! { "name" => "circulation", "size" => "system" })?;
+        let score = props! { "name" => "a questionnaire score", "better" => "lower", "no_single_part" => true };
+        h.put("Outcome", "out:score", score)
+    })
+    .unwrap();
+    let measures = |outcome: &str| {
+        by(&d, ANA, |h| {
+            h.link(
+                "MEASURES",
+                ("Outcome", outcome),
+                ("BodyPart", "bod:circulation"),
+                props! {},
+            )
+        })
+    };
+    assert!(why(measures("out:score")).contains("no single part"));
+    measures("out:bp").unwrap();
+    let none = by(&d, ANA, |h| {
+        h.change("Outcome", "out:bp", props! { "no_single_part" => true })
+    });
+    assert!(why(none).contains("measures a part"));
+}
+
 macro_rules! every_case {
     ($design:ty) => {
         cases::every_case!($design:
@@ -556,7 +817,9 @@ macro_rules! every_case {
             joined_studies_count_once_when_a_second_person_agrees evidence_is_not_deleted_from_under_a_claim
             one_person_cannot_be_two a_source_nobody_checked_says_so_and_does_not_count wording_and_review_are_held
             a_finding_is_about_what_the_claim_is_about only_the_abstract_read_caps_the_grade
-            a_retracted_source_stays_and_its_claims_fall);
+            a_retracted_source_stays_and_its_claims_fall what_is_missing_fits_the_kind_of_study
+            a_finding_says_whether_a_group_was_studied what_a_thing_is_made_of_is_shown_by_a_finding
+            an_outcome_measures_a_part_or_says_it_measures_none);
     };
     ($design:ty: $($case:ident)*) => { $(#[test] fn $case() { cases::$case::<$design>(); })* };
 }

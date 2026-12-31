@@ -6,7 +6,7 @@ use std::sync::Arc;
 use graph::{
     Established, Expect, GraphError, Properties, Reader, Value, Writer, WriterFacts, props,
 };
-use kinds::{Studied, credited, studied};
+use kinds::{Footing, Studied, credited, studied};
 
 pub trait Holds {
     type Batch: Writer;
@@ -809,6 +809,97 @@ pub fn an_outcome_measures_a_part_or_says_it_measures_none<D: Holds>() {
     assert!(why(none).contains("measures a part"));
 }
 
+/// How far a finding can be leaned on is said in one place, and the grade of a claim asks there too.
+pub fn how_far_a_finding_can_be_leaned_on_is_said_in_one_place<D: Holds>() {
+    let d = D::new();
+    things(&d);
+    let lab = props! { "statement" => "In cells", "wording" => "linked_with", "direction" => "acts_on",
+    "seen_in" => "cells", "proposed_by" => ANA, "holds_for" => "not stated" };
+    let confirm = |n: usize| {
+        by(&d, BEN, |h| {
+            h.change("Finding", &format!("fnd:{n}"), yes(BEN))
+        })
+        .unwrap()
+    };
+    trial(&d, 0, "std:a", "lowers");
+    proposed(
+        &d,
+        1,
+        "std:b",
+        "randomized_trial",
+        finding("changes", "lowers"),
+    );
+    proposed(&d, 2, "std:c", "randomized_trial", lab);
+    confirm(2);
+    proposed(
+        &d,
+        3,
+        "std:d",
+        "case_report",
+        finding("safety_signal", "raises"),
+    );
+    confirm(3);
+    trial(&d, 4, "std:e", "lowers");
+    let fall = props! { "standing" => "retracted", "standing_reason" => "made-up data", "standing_date" => DAY,
+    "standing_notice" => "10.1000/notice" };
+    by(&d, ANA, |h| h.change("Source", "src:4", fall)).unwrap();
+    proposed(
+        &d,
+        5,
+        "std:f",
+        "randomized_trial",
+        finding("changes", "lowers"),
+    );
+    by(&d, BEN, |h| {
+        h.change("Finding", "fnd:5", props! { "state" => "rejected" })
+    })
+    .unwrap();
+    trial(&d, 6, "std:g", "lowers");
+    by(&d, ANA, |h| {
+        h.change("Source", "src:6", props! { "standing" => "not_checked" })
+    })
+    .unwrap();
+
+    let record = |n: usize| {
+        d.view()
+            .record("Finding", &format!("fnd:{n}"))
+            .unwrap()
+            .unwrap()
+    };
+    let footing = |n: usize| Footing::of(&*d.view(), &record(n)).unwrap();
+    // Confirmed, its source sound, discredited, and whether it counts toward a grade.
+    let says = |n: usize| {
+        let f = footing(n);
+        (f.confirmed, f.sound, f.discredited, f.counts())
+    };
+    assert_eq!(says(0), (true, true, false, true));
+    let whole = footing(0);
+    assert_eq!(whole.source.as_deref(), Some("src:0"));
+    assert_eq!(
+        (
+            whole.standing.as_str(),
+            whole.state.as_str(),
+            whole.seen_in.as_str()
+        ),
+        ("good", "accepted", "people")
+    );
+    // Nobody has confirmed it.
+    assert_eq!(says(1), (false, true, false, false));
+    // Seen in cells: confirmed and sound, and it counts toward no grade.
+    assert_eq!(says(2), (true, true, false, false));
+    assert_eq!(footing(2).seen_in, "cells");
+    // A harm somebody noticed is a reason to look, and no measure.
+    assert_eq!(says(3), (true, true, false, false));
+    assert!(footing(3).safety_signal && !footing(0).safety_signal);
+    // Its source was retracted; it was rejected; nobody looked its source up.
+    assert_eq!(says(4), (true, false, true, false));
+    assert_eq!(says(5), (false, true, true, false));
+    assert_eq!(says(6), (true, false, false, false));
+    // With no source it stands on nothing.
+    let bare = Footing::with(&record(0), None);
+    assert!(bare.source.is_none() && !bare.sound && !bare.counts() && bare.confirmed);
+}
+
 macro_rules! every_case {
     ($design:ty) => {
         cases::every_case!($design:
@@ -819,7 +910,8 @@ macro_rules! every_case {
             a_finding_is_about_what_the_claim_is_about only_the_abstract_read_caps_the_grade
             a_retracted_source_stays_and_its_claims_fall what_is_missing_fits_the_kind_of_study
             a_finding_says_whether_a_group_was_studied what_a_thing_is_made_of_is_shown_by_a_finding
-            an_outcome_measures_a_part_or_says_it_measures_none);
+            an_outcome_measures_a_part_or_says_it_measures_none
+            how_far_a_finding_can_be_leaned_on_is_said_in_one_place);
     };
     ($design:ty: $($case:ident)*) => { $(#[test] fn $case() { cases::$case::<$design>(); })* };
 }

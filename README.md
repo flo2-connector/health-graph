@@ -14,7 +14,7 @@ It keeps general evidence only. There is no record type for a person or an exper
 | [`lookup`](crates/lookup) | says what the public registers hold of a DOI or PubMed id: the paper, and every notice against it |
 | [`fetch`](crates/fetch) | asks Crossref and PubMed over the web, and nobody else |
 | [`kinds`](crates/kinds) | the record types ([`health.yaml`](crates/kinds/health.yaml)), and the rules of each kind of record |
-| [`tools`](crates/tools) | what an agent can call, one file for each tool. The first is `propose_finding` |
+| [`tools`](crates/tools) | what an agent can call, one file for each tool: `propose_finding` and `follow` |
 
 [`modules.txt`](modules.txt) lists them lowest first, with what each uses. `checks/` is no module: it holds the checks
 that read every module, and runs the known bad entries on the modules joined. Records are kept by the shared modules
@@ -25,11 +25,23 @@ finding says which sex and ages were studied, who was left out and how the thing
 which cells or samples. What a substance contains, and what a part of the body is part of, is entered as a finding too,
 so it has a source. An outcome names the part of the body it measures.
 
-[`checks/tests/trial.rs`](checks/tests/trial.rs) is a trial on real papers: what the graph holds about one mushroom and
-the compound in it, and which of it was studied in a given group of people.
+`follow` reads and writes nothing. Asked about one substance, factor or part of the body, it shows what the records say
+follows from it, step by step: what it contains, what acts on what, what is part of what, and which part an outcome
+measures. Each step has its findings, their sources, and whether each was seen in cells, animals or people, and each
+path names its weakest step. Asked for a group, such as men of about 45, it says which findings studied that group,
+which did not and which do not say. A path is a lead and never a finding: it supports no claim, works out no amount,
+and adds no effects together. The answer names the rules that made it and the last write it read, and says where it
+looked; when it finds nothing, it says that this is no proof that there is nothing.
 
-Not built yet: following the effects of a thing through the body, cautions for two things taken together, confirming
-and grading by a tool, records kept on the disk, a host and sign-in.
+How far a finding can be leaned on is said once, by `kinds::Footing`: its source and how that stands, whether a second
+person confirmed it, where it was seen. The grade of a claim and `follow` both ask there, and
+[`checks/tests/one_home.rs`](checks/tests/one_home.rs) fails on a tool that reads it for itself.
+
+[`checks/tests/trial.rs`](checks/tests/trial.rs) is a trial on real papers: what the graph holds about one mushroom and
+the compound in it, what follows from eating it, and which of that was studied in a given group of people.
+
+Not built yet: cautions for two things taken together, confirming and grading by a tool, records kept on the disk, a
+host and sign-in.
 
 ## Working on it
 

@@ -8,11 +8,15 @@ use std::sync::Arc;
 
 use graph::{GraphError, Reader, Writer, WriterFacts};
 
+mod follow;
 mod paper;
 mod propose_finding;
 mod standing;
 mod thing;
 
+pub use follow::{
+    FOLLOW, Followed, ForGroup, How, Looked, NotFollowed, Path, Shown, Step, Strength, follow,
+};
 pub use propose_finding::{NotSaved, Proposed, propose_finding};
 
 /// A design, as far as a tool is concerned.

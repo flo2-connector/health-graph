@@ -1,0 +1,21 @@
+[package]
+name = "kinds"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The record types of the health graph, and the rules of each kind of record"
+
+[dependencies]
+words.workspace = true
+grading.workspace = true
+schema.workspace = true
+graph.workspace = true
+
+[dev-dependencies]
+# The stand-in design, so that the rules are tried with no store below them.
+graph = { workspace = true, features = ["stand-in"] }
+
+[lints]
+workspace = true

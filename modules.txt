@@ -1,0 +1,12 @@
+# The modules of health-graph, lowest first. A module uses only what its line lists.
+# A test (checks/tests/modules.rs) holds each manifest to its line, and counts the modules that cannot be tested alone.
+# `planned` before a name: agreed and in the design, with no crate yet. The word goes when the crate comes.
+# outside: the libraries it is built with that are no module of ours.
+#
+# module         : uses                         : outside    : its one job
+words            :                              :            : says whether a text speaks of a person
+grading          :                              :            : says which grade the evidence under a claim allows
+planned lookup   :                              : serde_json : says what the public registers hold of a DOI or PubMed id
+planned fetch    : lookup                       : reqwest    : asks Crossref and PubMed over the web
+kinds            : words grading schema graph   :            : the record types, and the rules of each kind of record
+planned tools    : lookup kinds graph           :            : what an agent can call, one file for each tool

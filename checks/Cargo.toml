@@ -1,0 +1,20 @@
+[package]
+name = "checks"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The checks that read every module, and the modules joined. No program is built with it"
+
+[lib]
+path = "nothing.rs"
+test = false
+doctest = false
+
+[dev-dependencies]
+kinds.workspace = true
+graph.workspace = true
+
+[lints]
+workspace = true

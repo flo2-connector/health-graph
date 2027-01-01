@@ -1,0 +1,11 @@
+[package]
+name = "words"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "Says whether a text speaks of a person"
+
+[lints]
+workspace = true

@@ -139,6 +139,8 @@ fn notice(reference: &Value) -> Option<Notice> {
         "Retraction in" => NoticeKind::Retraction,
         "Expression of concern in" => NoticeKind::Concern,
         "Erratum in" => NoticeKind::Correction,
+        "Partial retraction in" => NoticeKind::Withdrawal,
+        "Update in" => NoticeKind::NewerVersion,
         _ => NoticeKind::Other,
     };
     let place = reference["refsource"].as_str().unwrap_or_default();

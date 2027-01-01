@@ -1,0 +1,20 @@
+[package]
+name = "tools"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "What an agent can call, one file for each tool"
+
+[dependencies]
+lookup.workspace = true
+kinds.workspace = true
+graph.workspace = true
+
+[dev-dependencies]
+# The stand-in design, so that the tools are tried with no store below them.
+graph = { workspace = true, features = ["stand-in"] }
+
+[lints]
+workspace = true

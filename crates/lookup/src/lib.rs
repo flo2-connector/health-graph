@@ -135,7 +135,11 @@ pub enum NoticeKind {
     Retraction,
     Concern,
     Correction,
-    /// Anything else, a withdrawal and a newer version among them. `said_as` says what.
+    /// Taken back, whole or in part, by another name than a retraction: a withdrawal, a removal, a partial retraction.
+    Withdrawal,
+    /// It was brought up to date by a newer one. This says nothing against it.
+    NewerVersion,
+    /// Anything else. `said_as` says what.
     Other,
 }
 

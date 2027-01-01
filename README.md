@@ -14,7 +14,7 @@ It keeps general evidence only. There is no record type for a person or an exper
 | [`lookup`](crates/lookup) | says what the public registers hold of a DOI or PubMed id: the paper, and every notice against it |
 | [`fetch`](crates/fetch) | asks Crossref and PubMed over the web, and nobody else |
 | [`kinds`](crates/kinds) | the record types ([`health.yaml`](crates/kinds/health.yaml)), and the rules of each kind of record |
-| [`tools`](crates/tools) | what an agent can call, one file for each tool: `propose_finding` and `follow` |
+| [`tools`](crates/tools) | what an agent can call, one file for each tool: `propose_finding`, `follow` and `cautions` |
 
 [`modules.txt`](modules.txt) lists them lowest first, with what each uses. `checks/` is no module: it holds the checks
 that read every module, and runs the known bad entries on the modules joined. Records are kept by the shared modules
@@ -33,15 +33,24 @@ which did not and which do not say. A path is a lead and never a finding: it sup
 and adds no effects together. The answer names the rules that made it and the last write it read, and says where it
 looked; when it finds nothing, it says that this is no proof that there is nothing.
 
+`cautions` reads and writes nothing either. Asked about two substances or factors, it shows a caution where findings
+say that both push one thing the same way, and where a finding says that a part or process of the body acts on the one
+and another that the other slows or speeds it. Each thing stands with what it contains and what the body makes of it.
+A caution shows the findings on both sides, any finding that says otherwise, and how strong it is by its weaker side.
+It is a lead and no proof that the two interact in people. It follows only what a finding says directly, works out no
+amount, and sends the reader to whoever prescribed a medicine. When it finds none, it says that none was found here
+and what it read, and never that the two are safe together.
+
 How far a finding can be leaned on is said once, by `kinds::Footing`: its source and how that stands, whether a second
-person confirmed it, where it was seen. The grade of a claim and `follow` both ask there, and
+person confirmed it, where it was seen. The grade of a claim, `follow` and `cautions` all ask there, and
 [`checks/tests/one_home.rs`](checks/tests/one_home.rs) fails on a tool that reads it for itself.
 
 [`checks/tests/trial.rs`](checks/tests/trial.rs) is a trial on real papers: what the graph holds about one mushroom and
-the compound in it, what follows from eating it, and which of that was studied in a given group of people.
+the compound in it, what follows from eating it, which of that was studied in a given group of people, and what
+the records hold against taking a second thing with it.
 
-Not built yet: cautions for two things taken together, confirming and grading by a tool, records kept on the disk, a
-host and sign-in.
+Not built yet: confirming and grading by a tool, a finding about two things given together, records kept on the disk,
+a host and sign-in.
 
 ## Working on it
 

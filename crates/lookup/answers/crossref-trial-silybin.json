@@ -1,0 +1,19 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1124/dmd.32.6.587",
+  "type": "journal-article",
+  "title": [
+   "SILYBIN INACTIVATES CYTOCHROMES P450 3A4 AND 2C9 AND INHIBITS MAJOR HEPATIC GLUCURONOSYLTRANSFERASES"
+  ],
+  "published": {
+   "date-parts": [
+    [
+     2004,
+     6
+    ]
+   ]
+  }
+ }
+}

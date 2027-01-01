@@ -8,7 +8,10 @@ use graph::{
 };
 use kinds::credited;
 use lookup::{Answer, Gets};
-use tools::{Followed, How, Keeps, NotSaved, Proposed, Strength, follow, propose_finding};
+use tools::{
+    Cautioned, Followed, How, Keeps, Kind, NotSaved, Proposed, Strength, cautions, follow,
+    propose_finding,
+};
 
 pub trait Holds: Keeps {
     /// A new design under every rule of `kinds`, and one more.
@@ -1013,7 +1016,7 @@ pub fn a_path_is_followed_step_by_step_and_names_its_weakest_step<D: Holds>() {
     let looked = &all.looked;
     assert_eq!(
         (looked.rules.as_str(), looked.read_at),
-        ("follow-1, footing-1", commit)
+        ("follow-2, footing-1", commit)
     );
     assert_eq!((looked.along.len(), looked.steps), (4, 6));
     // Six findings stand on the paths, and one of them comes from a retracted paper.
@@ -1334,6 +1337,555 @@ pub fn what_is_asked_of_follow_is_checked<D: Holds>() {
     assert!(refused(from("name", "x".into())).contains("no field `name`"));
 }
 
+/// Two things and what the records say of each: a mushroom that contains a compound, and a herb. The findings are
+/// given back in the order they were proposed.
+/// Seen in people: which way the one pushes the other.
+fn in_people(doi: &str, about: Value, on: Value, way: &str) -> Properties {
+    let call = with(with(call(doi), "about", about), "on", on);
+    let call = with(with(call, "study_kind", "lab_study"), "direction", way);
+    with(call, "effect", if way == "raises" { 5.0 } else { -5.0 })
+}
+/// Seen in cells only.
+fn in_cells(doi: &str, statement: &str, about: Value, on: Value, way: &str) -> Properties {
+    props! { "doi" => doi, "read" => "full_text", "funder" => "a public body", "study_kind" => "lab_study",
+    "statement" => statement, "wording" => "linked_with", "direction" => way, "seen_in" => "cells",
+    "holds_for" => "not stated", "studied_in" => "human liver cells", "exposure" => "added in the laboratory",
+    "about" => about, "on" => on }
+}
+fn cautioned_things(d: &impl Holds) -> Vec<String> {
+    let (compound, herb) = ("sub:a-compound", "sub:a-herb");
+    let substance = |name: &str, kind: &str| {
+        map(props! { "type" => "Substance", "name" => name, "kind" => kind })
+    };
+    let pressure = props! { "type" => "Outcome", "name" => "systolic blood pressure", "better" => "lower",
+    "measures" => part("circulation", "system") };
+    let hormone = props! { "type" => "Outcome", "name" => "a hormone level", "better" => "depends", "no_single_part" => true };
+    let held = || id("out:systolic-blood-pressure");
+    let (people, cells) = (in_people, in_cells);
+    let enzyme = part("an enzyme", "molecule");
+    let carrier = part("a carrier", "molecule");
+    let calls = [
+        // 0, 1: the mushroom contains the compound, which lowers blood pressure.
+        (measured(THISTLE), thistle()),
+        (
+            people(THISTLE, id(compound), map(pressure), "lowers"),
+            thistle(),
+        ),
+        // 2, 3: the herb lowers it too, and another finding says it does nothing to it.
+        (
+            people(
+                THISTLE,
+                substance("a herb", "whole_species"),
+                held(),
+                "lowers",
+            ),
+            thistle(),
+        ),
+        (people(THISTLE, id(herb), held(), "no_effect"), thistle()),
+        // 4, 5: an enzyme acts on the compound, and the herb slows the enzyme. Both in cells.
+        (
+            cells(
+                THISTLE,
+                "An enzyme and the compound",
+                enzyme,
+                id(compound),
+                "acts_on",
+            ),
+            thistle(),
+        ),
+        (
+            cells(
+                THISTLE,
+                "The herb and an enzyme",
+                id(herb),
+                id("bod:an-enzyme"),
+                "lowers",
+            ),
+            thistle(),
+        ),
+        // 6, 7, 8: the body makes a metabolite of the compound, a carrier acts on that, and a retracted paper says
+        // the herb speeds the carrier.
+        (
+            people(
+                THISTLE,
+                id(compound),
+                substance("a metabolite", "compound"),
+                "raises",
+            ),
+            thistle(),
+        ),
+        (
+            cells(
+                THISTLE,
+                "A carrier and the metabolite",
+                carrier,
+                id("sub:a-metabolite"),
+                "acts_on",
+            ),
+            thistle(),
+        ),
+        (
+            cells(
+                RETRACTED,
+                "The herb and a carrier",
+                id(herb),
+                id("bod:a-carrier"),
+                "raises",
+            ),
+            retracted(),
+        ),
+        // 9, 10, 11: the compound raises a gland, the gland raises a hormone, and so does the herb. What the gland
+        // does is not carried back to the compound.
+        (
+            people(THISTLE, id(compound), part("a gland", "organ"), "raises"),
+            thistle(),
+        ),
+        (
+            people(THISTLE, id("bod:a-gland"), map(hormone), "raises"),
+            thistle(),
+        ),
+        (
+            people(THISTLE, id(herb), id("out:a-hormone-level"), "raises"),
+            thistle(),
+        ),
+        // 12, 13: a tea that a finding says does nothing to blood pressure, and exercise, which lowers it.
+        (
+            people(
+                THISTLE,
+                substance("a tea", "whole_species"),
+                held(),
+                "no_effect",
+            ),
+            thistle(),
+        ),
+        (people(THISTLE, exercise(), held(), "lowers"), thistle()),
+    ];
+    let done = calls
+        .iter()
+        .map(|(call, web)| propose(d, call, web).unwrap().finding);
+    done.collect()
+}
+fn cautioned(d: &impl Holds, first: &str, second: &str) -> Cautioned {
+    cautions(&props! { "first" => first, "second" => second }, &*d.view()).unwrap()
+}
+fn confirm(d: &impl Holds, finding: &str) {
+    write(d, BEN, |b, f| {
+        let yes = props! { "state" => "accepted", "confirmed_by" => BEN, "confirmed_on" => DAY };
+        b.change_record("Finding", finding, credited(yes, f), &[])
+            .map(drop)
+    })
+    .unwrap();
+}
+/// The findings of one side of a caution: those that say it, and those that say otherwise.
+fn said(side: &tools::Side) -> (Vec<&str>, Vec<&str>) {
+    fn ids(shown: &[tools::Shown]) -> Vec<&str> {
+        shown.iter().map(|s| s.finding.as_str()).collect()
+    }
+    (ids(&side.shown), ids(&side.otherwise))
+}
+
+/// Build 4 (a): two things that findings say push one thing the same way raise a caution with both findings, and so
+/// does one that slows or speeds what acts on the other. Each says how strong it is, and nothing is written.
+pub fn two_things_taken_together_raise_the_cautions_the_records_hold<D: Holds>() {
+    use Strength::{Cells, Confirmed, Discredited, Unconfirmed};
+    let d = D::with(None);
+    let f = cautioned_things(&d);
+    let (records, commit) = (count(&d), d.view().commit_number());
+    let done = cautioned(&d, "sub:a-mushroom", "sub:a-herb");
+    assert_eq!(done.asked, ["sub:a-mushroom", "sub:a-herb"]);
+    let [same, slowed, sped] = &done.cautions[..] else {
+        panic!("three cautions, the strongest first: {done:?}")
+    };
+
+    // Both lower blood pressure. It was the compound that was studied, and one finding says the herb does nothing.
+    let what = |c: &tools::Caution| {
+        (
+            c.kind,
+            c.on.clone(),
+            c.direction.clone(),
+            c.handled,
+            c.strength,
+        )
+    };
+    let pressure = "out:systolic-blood-pressure".to_string();
+    assert_eq!(
+        what(same),
+        (Kind::SameWay, pressure, "lowers".into(), None, Unconfirmed)
+    );
+    let [first, second] = &same.sides;
+    assert_eq!(
+        (first.thing.as_str(), second.thing.as_str()),
+        ("sub:a-compound", "sub:a-herb")
+    );
+    assert_eq!(first.through.len(), 1);
+    assert_eq!(
+        (
+            first.through[0].how,
+            first.through[0].shown[0].finding.as_str()
+        ),
+        (How::Contains, f[0].as_str())
+    );
+    assert!(second.through.is_empty());
+    assert_eq!(said(first), (vec![f[1].as_str()], vec![]));
+    assert_eq!(said(second), (vec![f[2].as_str()], vec![f[3].as_str()]));
+    assert_eq!(
+        same.says,
+        "Findings say that a compound and a herb both lower systolic blood pressure. It is as strong as its weaker side, of which this is so: nobody has confirmed it yet."
+    );
+
+    // An enzyme acts on the compound, and the herb slows the enzyme: seen in cells only.
+    let enzyme = "bod:an-enzyme".to_string();
+    assert_eq!(
+        what(slowed),
+        (Kind::Handles, enzyme, "lowers".into(), Some(0), Cells)
+    );
+    assert_eq!(said(&slowed.sides[0]), (vec![f[4].as_str()], vec![]));
+    assert_eq!(said(&slowed.sides[1]), (vec![f[5].as_str()], vec![]));
+    assert_eq!(
+        slowed.says,
+        "A finding says that an enzyme acts on a compound, and another that a herb lowers an enzyme: that may change how much a compound stays in the body. It is as strong as its weaker side, of which this is so: it was seen in cells only, or measured on the thing itself."
+    );
+
+    // The body makes a metabolite of the compound, and a retracted paper says the herb speeds what acts on that.
+    let carrier = "bod:a-carrier".to_string();
+    assert_eq!(
+        what(sped),
+        (
+            Kind::Handles,
+            carrier,
+            "raises".into(),
+            Some(0),
+            Discredited
+        )
+    );
+    let [first, second] = &sped.sides;
+    assert_eq!(first.thing, "sub:a-metabolite");
+    let through: Vec<_> = first
+        .through
+        .iter()
+        .map(|s| (s.how, s.shown[0].finding.as_str()))
+        .collect();
+    assert_eq!(
+        through,
+        [(How::Contains, f[0].as_str()), (How::Acts, f[6].as_str())]
+    );
+    assert_eq!(
+        (said(first).0, first.strength),
+        (vec![f[7].as_str()], Cells)
+    );
+    assert_eq!(
+        (said(second).0, second.strength),
+        (vec![f[8].as_str()], Discredited)
+    );
+    assert_eq!(second.shown[0].standing, "retracted");
+    assert!(
+        sped.says.contains("a herb raises a carrier")
+            && sped.says.contains("its source is retracted")
+    );
+
+    // What the gland does to the hormone is not carried back to the compound: no effect runs along a chain.
+    assert!(done.cautions.iter().all(|c| c.on != "out:a-hormone-level"));
+
+    // The answer says which rules made it, at what moment, where it looked and what it read.
+    let looked = &done.looked;
+    assert_eq!(
+        (looked.rules.as_str(), looked.read_at),
+        ("cautions-1, footing-1", commit)
+    );
+    assert_eq!((looked.along.len(), looked.steps), (2, 3));
+    assert_eq!((looked.findings, looked.from_doubted_sources), (9, 1));
+    assert_eq!((done.read, done.cut_short), ([6, 5], false));
+    let told = done.told.join(" ");
+    for line in [
+        "A caution is a lead and no proof that the two interact in people",
+        "it is kept nowhere, and it supports no claim and changes no grade",
+        "No amount is worked out and effects are not added together",
+        "Whoever prescribed a medicine is the one to ask about it. Nothing here is advice to change how one is taken.",
+        "That nothing more is shown is no proof that there is nothing more.",
+        "3 caution(s) were found here for a mushroom and a herb, the strongest first.",
+        "among 6 finding(s) read for a mushroom and 5 for a herb",
+        "1 of the 9 finding(s) under these cautions come from a source that is retracted",
+        "What is shown for a compound was studied on a compound, and not on a mushroom itself: a mushroom contains a compound.",
+        "What is shown for a metabolite was studied on a metabolite, and not on a mushroom itself: a mushroom contains a compound, and a finding says that a compound raises a metabolite in the body.",
+    ] {
+        assert!(told.contains(line), "{line}: {told}");
+    }
+    assert_eq!(
+        done.told
+            .iter()
+            .filter(|l| l.starts_with("What is shown for a compound"))
+            .count(),
+        1
+    );
+    // No line says to give a medicine up.
+    let says = done.cautions.iter().map(|c| &c.says);
+    assert!(
+        done.told
+            .iter()
+            .chain(says)
+            .all(|l| !l.to_lowercase().contains("stop"))
+    );
+
+    // Asked the other way round, the same three come back with the sides turned.
+    let turned = cautioned(&d, "sub:a-herb", "sub:a-mushroom");
+    let kinds: Vec<_> = turned
+        .cautions
+        .iter()
+        .map(|c| (c.kind, c.handled, c.strength))
+        .collect();
+    let expected = [
+        (Kind::SameWay, None, Unconfirmed),
+        (Kind::Handles, Some(1), Cells),
+        (Kind::Handles, Some(1), Discredited),
+    ];
+    assert_eq!(kinds, expected);
+    assert_eq!(turned.cautions[0].sides[1], same.sides[0]);
+    assert_eq!(
+        (turned.read, turned.cautions[1].says.as_str()),
+        ([5, 6], slowed.says.as_str())
+    );
+
+    // A factor is set beside a substance as any other thing is.
+    let moving = cautioned(&d, "fac:exercise", "sub:a-herb");
+    assert_eq!(moving.cautions.len(), 1);
+    assert_eq!(moving.cautions[0].kind, Kind::SameWay);
+    assert!(
+        moving.cautions[0]
+            .says
+            .starts_with("Findings say that exercise and a herb both lower systolic")
+    );
+
+    // Nothing was written by any of it.
+    assert_eq!((count(&d), d.view().commit_number()), (records, commit));
+
+    // A caution is as strong as its weaker side. With both findings confirmed, the step from the mushroom to the
+    // compound is still not; asked about the compound itself, it is confirmed.
+    confirm(&d, &f[1]);
+    confirm(&d, &f[2]);
+    let after = cautioned(&d, "sub:a-mushroom", "sub:a-herb");
+    assert_eq!(after.cautions[0].strength, Unconfirmed);
+    assert_eq!(
+        (
+            after.cautions[0].sides[0].strength,
+            after.cautions[0].sides[1].strength
+        ),
+        (Unconfirmed, Confirmed)
+    );
+    assert!(after.looked.read_at > commit);
+    let direct = cautioned(&d, "sub:a-compound", "sub:a-herb");
+    assert_eq!(
+        (direct.cautions[0].kind, direct.cautions[0].strength),
+        (Kind::SameWay, Confirmed)
+    );
+    assert!(
+        direct.cautions[0]
+            .says
+            .ends_with("of which this is so: a second person confirmed it.")
+    );
+    assert!(
+        !direct
+            .told
+            .join(" ")
+            .contains("What is shown for a compound")
+    );
+    // The finding that says otherwise is still beside it, and was not what made it stronger.
+    assert_eq!(said(&direct.cautions[0].sides[1]).1, [f[3].as_str()]);
+}
+
+/// Build 4 (b): an answer with no caution says that none was found here and where it looked, and never that the two
+/// are safe together. A thing is not set against what it contains.
+pub fn no_caution_found_is_said_as_that_and_never_as_safe<D: Holds>() {
+    let d = D::with(None);
+    cautioned_things(&d);
+    let commit = d.view().commit_number();
+    // A finding of no effect is no push: the tea and the herb share nothing.
+    let none = cautioned(&d, "sub:a-herb", "sub:a-tea");
+    assert!(none.cautions.is_empty() && !none.cut_short, "{none:?}");
+    assert_eq!((none.read, none.looked.findings), ([5, 1], 0));
+    assert_eq!(
+        (none.looked.rules.as_str(), none.looked.read_at),
+        ("cautions-1, footing-1", commit)
+    );
+    let told = none.told.join(" ");
+    let found = format!(
+        "No caution was found here for a herb and a tea. It looked for findings that both push one thing the same way, and a finding that one of them slows or speeds a part or process of the body that acts on the other, among 5 finding(s) read for a herb and 1 for a tea, in what was held at write {commit}. That says what is held here, and not that the two are safe together."
+    );
+    assert!(told.contains(&found), "{told}");
+    for line in [
+        "Whoever prescribed a medicine is the one to ask about it.",
+        "That nothing more is shown is no proof that there is nothing more.",
+        "A caution is a lead and no proof",
+    ] {
+        assert!(told.contains(line), "{line}: {told}");
+    }
+    assert!(
+        !told.contains("come from a source") && !told.contains("was studied on"),
+        "{told}"
+    );
+    assert!(!told.contains("There were more"), "{told}");
+
+    // The mushroom holds the compound: nothing is set against itself, and the answer says so.
+    let own = cautioned(&d, "sub:a-mushroom", "sub:a-compound");
+    assert!(own.cautions.is_empty(), "{own:?}");
+    let told = own.told.join(" ");
+    assert!(
+        told.contains("a compound is reached from both a mushroom and a compound: it is one of them, or one contains it, or the body makes it of one. Nothing is set against itself."),
+        "{told}"
+    );
+    assert!(told.contains("a metabolite is reached from both"), "{told}");
+    assert!(!none.told.join(" ").contains("is reached from both"));
+
+    // What a thing lowers, it does not become. A rise set beside a fall is no shared push. And what acts on a
+    // thing is a part of the body: a second substance that does is a chain, and no effect is carried along one.
+    let (tea, hormone) = ("sub:a-tea", "out:a-hormone-level");
+    let vitamin =
+        map(props! { "type" => "Substance", "name" => "a vitamin", "kind" => "compound" });
+    let pump = part("a pump", "molecule");
+    let more = [
+        in_people(THISTLE, id(tea), vitamin, "lowers"),
+        in_cells(
+            THISTLE,
+            "A pump and the vitamin",
+            pump,
+            id("sub:a-vitamin"),
+            "acts_on",
+        ),
+        in_cells(
+            THISTLE,
+            "The herb and a pump",
+            id("sub:a-herb"),
+            id("bod:a-pump"),
+            "lowers",
+        ),
+        in_people(THISTLE, id(tea), id(hormone), "lowers"),
+        in_people(THISTLE, id(tea), id("sub:a-compound"), "lowers"),
+        in_cells(
+            THISTLE,
+            "A carrier and a hormone",
+            id("bod:a-carrier"),
+            id(hormone),
+            "raises",
+        ),
+    ];
+    for call in &more {
+        propose(&d, call, &thistle()).unwrap();
+    }
+    let still = cautioned(&d, tea, "sub:a-herb");
+    assert!(still.cautions.is_empty(), "{still:?}");
+    assert_eq!(still.read, [4, 6]);
+    let chained = cautioned(&d, "sub:a-metabolite", tea);
+    assert!(chained.cautions.is_empty(), "{chained:?}");
+    // What a part of the body does to something else is no part of how it handles this thing.
+    let three = cautioned(&d, "sub:a-compound", "sub:a-herb");
+    let kinds: Vec<_> = three
+        .cautions
+        .iter()
+        .map(|c| (c.kind, c.on.as_str()))
+        .collect();
+    let expected = [
+        (Kind::SameWay, "out:systolic-blood-pressure"),
+        (Kind::Handles, "bod:an-enzyme"),
+        (Kind::Handles, "bod:a-carrier"),
+    ];
+    assert_eq!(kinds, expected);
+    assert_eq!(three.cautions[2].sides[0].shown.len(), 1);
+}
+
+/// Build 4 (c): a call that cannot be answered is refused in words.
+pub fn what_is_asked_of_cautions_is_checked<D: Holds>() {
+    let d = D::with(None);
+    cautioned_things(&d);
+    let refused = |ask: Properties| cautions(&ask, &*d.view()).unwrap_err().to_string();
+    let herb = "sub:a-herb";
+    assert!(refused(props! {}).contains("needs `first`: the id of one of the two things"));
+    assert!(refused(props! { "first" => herb }).contains("needs `second`"));
+    assert!(
+        refused(props! { "first" => herb, "second" => "sub:nothing" })
+            .contains("`second` names sub:nothing, and nothing has that id")
+    );
+    assert!(
+        refused(props! { "first" => "bod:an-enzyme", "second" => herb })
+            .contains("`first` is a Substance or Factor")
+    );
+    assert!(
+        refused(props! { "first" => herb, "second" => "out:a-hormone-level" })
+            .contains("`second` is a Substance or Factor")
+    );
+    assert!(
+        refused(props! { "first" => herb, "second" => herb })
+            .contains("name one thing, and a caution is between two")
+    );
+    let odd = props! { "first" => herb, "second" => "sub:a-tea", "dose" => "a cup" };
+    assert!(refused(odd).contains("There is no field `dose` here"));
+}
+
+/// Build 4 (d): on a path, a finding of no effect makes no step stronger, and the answer says where findings differ.
+pub fn a_finding_of_no_effect_makes_no_step_stronger<D: Holds>() {
+    use Strength::{Confirmed, NoSource, Unconfirmed};
+    let d = D::with(None);
+    let f = cautioned_things(&d);
+    // The herb lowers blood pressure by one finding, and does nothing to it by another, which a second person confirms.
+    confirm(&d, &f[3]);
+    // That the herb acts on the enzyme, and that it lowers it, say the same thing.
+    let acts = in_cells(
+        THISTLE,
+        "The herb and an enzyme, again",
+        id("sub:a-herb"),
+        id("bod:an-enzyme"),
+        "acts_on",
+    );
+    propose(&d, &acts, &thistle()).unwrap();
+    let herb = asked(&d, props! { "from" => "sub:a-herb" });
+    let to_pressure = herb
+        .paths
+        .iter()
+        .find(|p| p.steps[0].to == "out:systolic-blood-pressure")
+        .unwrap();
+    assert_eq!(passes(to_pressure).1, [Unconfirmed, NoSource]);
+    let mut strengths: Vec<_> = to_pressure.steps[0]
+        .shown
+        .iter()
+        .map(|s| s.strength)
+        .collect();
+    strengths.sort();
+    assert_eq!(strengths, [Unconfirmed, Confirmed]);
+    assert!(to_pressure.steps[0].at_odds());
+    let told = herb.told.join(" ");
+    assert!(
+        told.contains("On 1 step(s) the findings do not say the same"),
+        "{told}"
+    );
+    // With only the finding of no effect, the step is as strong as that one, and the path ends there.
+    confirm(&d, &f[12]);
+    let tea = asked(&d, props! { "from" => "sub:a-tea" });
+    assert_eq!(
+        passes(&tea.paths[0]),
+        (vec!["out:systolic-blood-pressure"], vec![Confirmed])
+    );
+    assert!(
+        !tea.paths[0].steps[0].at_odds() && !tea.told.join(" ").contains("do not say the same")
+    );
+    // A step that two paths share is counted once.
+    let (compound, gland) = ("sub:a-compound", "bod:a-gland");
+    let before = asked(&d, props! { "from" => compound });
+    assert!(!before.told.join(" ").contains("do not say the same"));
+    let pressure = id("out:systolic-blood-pressure");
+    for call in [
+        in_people(THISTLE, id(compound), id(gland), "no_effect"),
+        in_people(THISTLE, id(gland), pressure, "lowers"),
+    ] {
+        propose(&d, &call, &thistle()).unwrap();
+    }
+    let forked = asked(&d, props! { "from" => compound });
+    let through_gland = forked.paths.iter().filter(|p| p.steps[0].to == gland);
+    assert_eq!(through_gland.count(), 2);
+    let told = forked.told.join(" ");
+    assert!(
+        told.contains("On 1 step(s) the findings do not say the same"),
+        "{told}"
+    );
+}
+
 macro_rules! every_proposal {
     ($design:ty) => {
         proposals::every_proposal!($design:
@@ -1353,7 +1905,10 @@ macro_rules! every_proposal {
             a_finding_says_who_was_studied_in_the_fields_of_its_kind
             a_path_is_followed_step_by_step_and_names_its_weakest_step
             an_answer_for_a_group_says_which_findings_studied_it what_is_asked_of_follow_is_checked
-            a_step_is_weighed_by_where_it_was_seen_and_how_its_source_stands);
+            a_step_is_weighed_by_where_it_was_seen_and_how_its_source_stands
+            two_things_taken_together_raise_the_cautions_the_records_hold
+            no_caution_found_is_said_as_that_and_never_as_safe what_is_asked_of_cautions_is_checked
+            a_finding_of_no_effect_makes_no_step_stronger);
     };
     ($design:ty: $($case:ident)*) => { $(#[test] fn $case() { proposals::$case::<$design>(); })* };
 }

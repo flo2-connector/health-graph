@@ -1,0 +1,20 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1042/cs0890475",
+  "type": "journal-article",
+  "title": [
+   "Effect of Acute and Chronic Caffeine Use on the Cerebrovascular, Cardiovascular and Hormonal Responses to Orthostasis in Healthy Volunteers"
+  ],
+  "published": {
+   "date-parts": [
+    [
+     1995,
+     11,
+     1
+    ]
+   ]
+  }
+ }
+}

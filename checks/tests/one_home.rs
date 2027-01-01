@@ -42,7 +42,9 @@ fn no_tool_weighs_a_finding_for_itself() {
         );
         read.push(name);
     }
-    assert!(read.contains(&"follow.rs".to_string()), "{read:?}");
+    for tool in ["follow.rs", "cautions.rs", "weighed.rs"] {
+        assert!(read.contains(&tool.to_string()), "{tool} in {read:?}");
+    }
 }
 
 #[test]

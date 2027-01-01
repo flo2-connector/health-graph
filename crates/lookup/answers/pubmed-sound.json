@@ -1,0 +1,39 @@
+{
+ "header": {
+  "type": "esummary",
+  "version": "0.3"
+ },
+ "result": {
+  "uids": [
+   "37491419"
+  ],
+  "37491419": {
+   "uid": "37491419",
+   "pubdate": "2023 Oct",
+   "title": "Exercise training and resting blood pressure: a large-scale pairwise and network meta-analysis of randomised controlled trials.",
+   "pubtype": [
+    "Systematic Review",
+    "Journal Article",
+    "Network Meta-Analysis"
+   ],
+   "articleids": [
+    {
+     "idtype": "pubmed",
+     "idtypen": 1,
+     "value": "37491419"
+    },
+    {
+     "idtype": "doi",
+     "idtypen": 3,
+     "value": "10.1136/bjsports-2022-106503"
+    },
+    {
+     "idtype": "pii",
+     "idtypen": 4,
+     "value": "bjsports-2022-106503"
+    }
+   ],
+   "references": []
+  }
+ }
+}

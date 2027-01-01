@@ -1,0 +1,16 @@
+{
+ "header": {
+  "type": "esearch",
+  "version": "0.3"
+ },
+ "esearchresult": {
+  "count": "1",
+  "retmax": "1",
+  "retstart": "0",
+  "idlist": [
+   "22489770"
+  ],
+  "translationset": [],
+  "querytranslation": "\"10 1021 am300292v\"[Publisher ID]"
+ }
+}

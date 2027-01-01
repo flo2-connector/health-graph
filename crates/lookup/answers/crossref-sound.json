@@ -1,0 +1,20 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1136/bjsports-2022-106503",
+  "type": "journal-article",
+  "title": [
+   "Exercise training and resting blood pressure: a large-scale pairwise and network meta-analysis of randomised controlled trials"
+  ],
+  "published": {
+   "date-parts": [
+    [
+     2023,
+     7,
+     25
+    ]
+   ]
+  }
+ }
+}

@@ -1,0 +1,41 @@
+{
+ "header": {
+  "type": "esummary",
+  "version": "0.3"
+ },
+ "result": {
+  "uids": [
+   "15846671"
+  ],
+  "15846671": {
+   "uid": "15846671",
+   "pubdate": "2005 Apr 18",
+   "title": "Milk thistle for alcoholic and/or hepatitis B or C virus liver diseases.",
+   "pubtype": [
+    "Journal Article",
+    "Meta-Analysis",
+    "Systematic Review"
+   ],
+   "articleids": [
+    {
+     "idtype": "pubmed",
+     "idtypen": 1,
+     "value": "15846671"
+    },
+    {
+     "idtype": "doi",
+     "idtypen": 3,
+     "value": "10.1002/14651858.CD003620.pub2"
+    }
+   ],
+   "references": [
+    {
+     "refsource": "Cochrane Database Syst Rev. 2007 Oct 17;(4):CD003620. doi: 10.1002/14651858.CD003620.pub3.",
+     "reftype": "Update in",
+     "pmid": 17943794,
+     "note": ""
+    }
+   ]
+  }
+ }
+}

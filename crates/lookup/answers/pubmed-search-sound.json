@@ -1,0 +1,16 @@
+{
+ "header": {
+  "type": "esearch",
+  "version": "0.3"
+ },
+ "esearchresult": {
+  "count": "1",
+  "retmax": "1",
+  "retstart": "0",
+  "idlist": [
+   "37491419"
+  ],
+  "translationset": [],
+  "querytranslation": "\"10 1136 bjsports 2022 106503\"[Publisher ID]"
+ }
+}

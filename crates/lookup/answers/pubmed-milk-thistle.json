@@ -1,0 +1,62 @@
+{
+ "header": {
+  "type": "esummary",
+  "version": "0.3"
+ },
+ "result": {
+  "uids": [
+   "22797645"
+  ],
+  "22797645": {
+   "uid": "22797645",
+   "pubdate": "2012 Jul 18",
+   "title": "Effect of silymarin (milk thistle) on liver disease in patients with chronic hepatitis C unsuccessfully treated with interferon therapy: a randomized controlled trial.",
+   "pubtype": [
+    "Journal Article",
+    "Multicenter Study",
+    "Randomized Controlled Trial",
+    "Research Support, N.I.H., Extramural"
+   ],
+   "articleids": [
+    {
+     "idtype": "pubmed",
+     "idtypen": 1,
+     "value": "22797645"
+    },
+    {
+     "idtype": "mid",
+     "idtypen": 8,
+     "value": "NIHMS459890"
+    },
+    {
+     "idtype": "pmc",
+     "idtypen": 8,
+     "value": "PMC3683986"
+    },
+    {
+     "idtype": "pmcid",
+     "idtypen": 5,
+     "value": "pmc-id: PMC3683986;manuscript-id: NIHMS459890;"
+    },
+    {
+     "idtype": "doi",
+     "idtypen": 3,
+     "value": "10.1001/jama.2012.8265"
+    },
+    {
+     "idtype": "pii",
+     "idtypen": 4,
+     "value": "1217238"
+    }
+   ],
+   "references": [
+    {
+     "refsource": "Ann Hepatol. 2012 Sep-Oct;11(5):731-3.",
+     "reftype": "Comment in",
+     "pmid": 22947539,
+     "note": ""
+    }
+   ]
+  }
+ }
+}

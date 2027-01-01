@@ -1,0 +1,51 @@
+{
+ "header": {
+  "type": "esummary",
+  "version": "0.3"
+ },
+ "result": {
+  "uids": [
+   "30355939"
+  ],
+  "30355939": {
+   "uid": "30355939",
+   "pubdate": "2018",
+   "title": "Inhibition of CXCR4 by MicroRNA-1192 Reduces the Activation of Th17 Cells and Expression of Inflammation Factors in a Mouse Model of Vulvovaginal Candidiasis.",
+   "pubtype": [
+    "Journal Article",
+    "Retracted Publication"
+   ],
+   "articleids": [
+    {
+     "idtype": "pubmed",
+     "idtypen": 1,
+     "value": "30355939"
+    },
+    {
+     "idtype": "doi",
+     "idtypen": 3,
+     "value": "10.1159/000494475"
+    },
+    {
+     "idtype": "pii",
+     "idtypen": 4,
+     "value": "000494475"
+    }
+   ],
+   "references": [
+    {
+     "refsource": "Cell Physiol Biochem. 2021;55(4):538. doi: 10.33594/000000430.",
+     "reftype": "Expression of concern in",
+     "pmid": 34735054,
+     "note": ""
+    },
+    {
+     "refsource": "Cell Physiol Biochem. 2022 Apr 30;56(2):238. doi: 10.33594/000000527.",
+     "reftype": "Retraction in",
+     "pmid": 35488534,
+     "note": ""
+    }
+   ]
+  }
+ }
+}

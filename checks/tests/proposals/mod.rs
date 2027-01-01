@@ -9,8 +9,8 @@ use graph::{
 use kinds::credited;
 use lookup::{Answer, Gets};
 use tools::{
-    Cautioned, Followed, How, Keeps, Kind, NotSaved, Proposed, Strength, cautions, follow,
-    propose_finding,
+    Cautioned, Followed, How, Keeps, Kind, NotSaved, Proposed, Strength, cautions, find, follow,
+    propose_finding, read_record,
 };
 
 pub trait Holds: Keeps {
@@ -1886,6 +1886,273 @@ pub fn a_finding_of_no_effect_makes_no_step_stronger<D: Holds>() {
     );
 }
 
+/// Build 5: an agent writes the size of an effect as a whole number as often as not, and it is kept as the number it
+/// is. A whole number stays one where a whole number is meant.
+pub fn a_whole_number_is_taken_for_the_size_of_an_effect<D: Holds>() {
+    let d = D::with(None);
+    let sized = with(with(call(THISTLE), "effect", -5i64), "effect_low", -7i64);
+    let saved = propose(&d, &with(sized, "effect_high", -3.5), &thistle()).unwrap();
+    let held = d.view().record("Finding", &saved.finding).unwrap().unwrap();
+    let kept = |name: &str| held.properties[name].clone();
+    assert_eq!(kept("effect"), Value::Float(-5.0));
+    assert_eq!(kept("effect_low"), Value::Float(-7.0));
+    assert_eq!(kept("effect_high"), Value::Float(-3.5));
+    assert_eq!(kept("how_many"), Value::Int(154));
+    assert_eq!(kept("age_youngest"), Value::Int(18));
+    // What is no number is still refused as that.
+    let worded = with(again(call(THISTLE)), "effect", "a little");
+    assert!(propose(&d, &worded, &thistle()).is_err());
+}
+
+/// Fifty-one habits, written straight in, for the limits on what is shown.
+fn habits(d: &impl Holds) {
+    write(d, ANA, |b, f| {
+        for n in 1..=51 {
+            let habit = props! { "name" => format!("habit {n:02}") };
+            b.put_record(
+                "Factor",
+                &format!("fac:habit-{n:02}"),
+                credited(habit, f),
+                Expect::New,
+            )?;
+        }
+        Ok(())
+    })
+    .unwrap();
+}
+
+/// Build 5 (a): a thing is found by its name or a part of it, with its id. Nothing found is said as that, and nothing
+/// is written.
+pub fn a_thing_is_found_by_its_name_with_its_id<D: Holds>() {
+    let d = D::with(None);
+    cautioned_things(&d);
+    let found = |ask: Properties| find(&ask, &*d.view()).unwrap();
+    fn ids(found: &tools::Found) -> Vec<&str> {
+        found.things.iter().map(|t| t.id.as_str()).collect()
+    }
+    // By its whole name, however it is spaced and cased.
+    let herb = found(props! { "name" => "  A   HERB " });
+    assert_eq!(ids(&herb), ["sub:a-herb"]);
+    let it = &herb.things[0];
+    assert_eq!(
+        (it.kind.as_str(), it.name.as_str()),
+        ("Substance", "a herb")
+    );
+    assert_eq!((it.exact, it.what.as_str()), (true, "whole_species"));
+    assert_eq!(
+        (herb.asked.as_str(), herb.rules.as_str()),
+        ("a herb", "find-1")
+    );
+    assert!(herb.told[0].starts_with("1 thing is held here under a name with `a herb` in it"));
+    assert_eq!(herb.read_at, d.view().commit_number());
+    assert!(herb.told[1].contains(&format!("as held at write {}", herb.read_at)));
+    assert!(herb.told[1].contains("under another of its names is not found"));
+    assert_eq!((herb.told.len(), herb.cut_short), (2, false));
+    // By a part of it, in every kind, and such a name is not called exact.
+    let part = found(props! { "name" => "pressure" });
+    assert_eq!(ids(&part), ["out:systolic-blood-pressure"]);
+    assert!(!part.things[0].exact);
+    // In one kind when that is asked, in the order of the names, each with what tells it from the others.
+    let parts = found(props! { "name" => "a", "type" => "BodyPart" });
+    let (carrier, gland, enzyme) = ("bod:a-carrier", "bod:a-gland", "bod:an-enzyme");
+    assert_eq!(ids(&parts), [carrier, gland, enzyme, "bod:circulation"]);
+    let what: Vec<&str> = parts.things.iter().map(|t| t.what.as_str()).collect();
+    assert_eq!(what, ["molecule", "organ", "molecule", "system"]);
+    let outcome = found(props! { "name" => "pressure", "type" => "Outcome" });
+    assert_eq!(ids(&outcome), ids(&part));
+    assert!(
+        found(props! { "name" => "pressure", "type" => "Substance" })
+            .things
+            .is_empty()
+    );
+    // Nothing found is said as that, and never as there being no such thing.
+    let none = found(props! { "name" => "no such name" });
+    assert!(none.things.is_empty());
+    assert!(
+        none.told[0].starts_with("Nothing is held here under a name with `no such name` in it.")
+    );
+    assert!(none.told[0].ends_with("and not that there is no such thing."));
+    // The name that is exactly the one asked for comes first, before one that sorts ahead of it.
+    let again = Value::List(vec!["sub:a-herb".into()]);
+    let other = props! { "type" => "Substance", "name" => "a herb", "kind" => "extract", "different_from" => again };
+    let held = || id("out:systolic-blood-pressure");
+    let dried =
+        map(props! { "type" => "Substance", "name" => "A dried a herb", "kind" => "extract" });
+    propose(&d, &in_people(THISTLE, dried, held(), "lowers"), &thistle()).unwrap();
+    // One of exactly that name, and one whose name holds it, are not two of a name.
+    let one = found(props! { "name" => "a herb" });
+    assert_eq!(ids(&one), ["sub:a-herb", "sub:a-dried-a-herb"]);
+    assert_eq!(one.told.len(), 2);
+    propose(
+        &d,
+        &in_people(THISTLE, map(other), held(), "lowers"),
+        &thistle(),
+    )
+    .unwrap();
+    let before = count(&d);
+    let two = found(props! { "name" => "a herb" });
+    assert_eq!(
+        ids(&two),
+        ["sub:a-herb", "sub:a-herb-2", "sub:a-dried-a-herb"]
+    );
+    let exact: Vec<bool> = two.things.iter().map(|t| t.exact).collect();
+    assert_eq!(exact, [true, true, false]);
+    let twice = "More than one Substance is held under exactly this name. They were entered as different things";
+    assert!(two.told[2].starts_with(twice) && two.told.len() == 3);
+    // What is asked is checked.
+    let refused = |ask: Properties| find(&ask, &*d.view()).unwrap_err().to_string();
+    assert!(refused(props! {}).contains("needs `name`: the name to look for, or a part of it"));
+    assert!(refused(props! { "name" => "  " }).contains("needs `name`"));
+    assert!(refused(props! { "name" => 5i64 }).contains("needs `name`"));
+    let finding = props! { "name" => "a", "type" => "Finding" };
+    assert!(refused(finding).contains("`type` is a Substance, Factor, BodyPart or Outcome"));
+    let odd = props! { "name" => "a", "dose" => "a cup" };
+    assert!(refused(odd).contains("There is no field `dose` here"));
+    assert_eq!(count(&d), before);
+    // At most fifty are shown, and the answer says that there were more.
+    habits(&d);
+    let many = found(props! { "name" => "habit" });
+    assert_eq!((many.things.len(), many.cut_short), (50, true));
+    assert_eq!(many.things[49].id, "fac:habit-50");
+    assert!(many.told[0].starts_with("51 things are held here"));
+    assert!(many.told[2].starts_with("Only the first 50 are shown. Give more of the name"));
+    let fifty = found(props! { "name" => "habit 0" });
+    assert_eq!(
+        (fifty.things.len(), fifty.cut_short, fifty.told.len()),
+        (9, false, 2)
+    );
+}
+
+/// Build 5 (b): one record is read as it is held, with what the rules of its kind say beside it and with its links.
+/// Nothing is written.
+pub fn a_record_is_read_with_what_is_told_beside_it<D: Holds>() {
+    let d = D::with(None);
+    let f = cautioned_things(&d);
+    let before = count(&d);
+    let read = |id: &str| read_record(&props! { "id" => id }, &*d.view()).unwrap();
+    // A finding: what it holds, and what its rules say of it, as anybody reads them.
+    let finding = read(&f[1]);
+    assert_eq!(
+        (finding.kind.as_str(), finding.id.as_str()),
+        ("Finding", f[1].as_str())
+    );
+    assert_eq!(finding.rules, "read-1");
+    assert_eq!(finding.properties["direction"].as_str(), Some("lowers"));
+    let as_read = d.view().reading("Finding", &f[1]).unwrap().unwrap();
+    assert_eq!(finding.properties, as_read.record.properties);
+    assert_eq!(finding.beside, as_read.fields);
+    assert!(
+        finding
+            .beside
+            .iter()
+            .any(|(name, _)| name == "source_standing")
+    );
+    assert!(finding.failed.is_empty() && !finding.cut_short);
+    assert_eq!(finding.read_at, d.view().commit_number());
+    let told = format!(
+        "This is {} as held at write {}, with what the rules of a Finding say beside it.",
+        f[1], finding.read_at
+    );
+    assert_eq!(finding.told, [told]);
+    // Its links, each with the name at the other end.
+    fn ends(ties: &[tools::Tie]) -> Vec<(&str, &str, &str)> {
+        ties.iter()
+            .map(|t| (t.link.as_str(), t.other.as_str(), t.name.as_str()))
+            .collect()
+    }
+    assert!(ends(&finding.out).contains(&("ABOUT", "sub:a-compound", "a compound")));
+    let pressure = (
+        "ON",
+        "out:systolic-blood-pressure",
+        "systolic blood pressure",
+    );
+    assert!(ends(&finding.out).contains(&pressure));
+    assert_eq!(finding.out.iter().filter(|t| t.link == "FROM").count(), 1);
+    assert!(finding.into.is_empty());
+    // A thing: the links that come to it are apart from the ones that leave it, and a link is read with what it
+    // holds.
+    let compound = read("sub:a-compound");
+    assert_eq!(compound.kind, "Substance");
+    assert_eq!(compound.properties["name"].as_str(), Some("a compound"));
+    let contains = compound.into.iter().find(|t| t.link == "CONTAINS").unwrap();
+    assert_eq!(
+        (contains.other.as_str(), contains.name.as_str()),
+        ("sub:a-mushroom", "a mushroom")
+    );
+    assert_eq!(
+        contains.properties["amount"].as_str(),
+        Some("about 1 % of dry weight")
+    );
+    assert_eq!(
+        contains.properties["shown_by"].as_str(),
+        Some(f[0].as_str())
+    );
+    assert!(ends(&compound.into).contains(&("ABOUT", f[1].as_str(), f[1].as_str())));
+    assert!(compound.out.is_empty());
+    assert!(ends(&read("sub:a-mushroom").out).contains(&(
+        "CONTAINS",
+        "sub:a-compound",
+        "a compound"
+    )));
+    // What is asked is checked.
+    let refused = |ask: Properties| read_record(&ask, &*d.view()).unwrap_err().to_string();
+    assert!(refused(props! {}).contains("needs `id`: the id of the record to read"));
+    let nothing = props! { "id" => "sub:nothing" };
+    assert!(refused(nothing).contains("`id` names sub:nothing, and nothing has that id"));
+    let odd = props! { "id" => "sub:a-herb", "type" => "Substance" };
+    assert!(refused(odd).contains("There is no field `type` here"));
+    assert_eq!(count(&d), before);
+    // At most a hundred links are shown on a side, and the answer says that there are more.
+    write(&d, ANA, |b, f| {
+        for n in 1..=101 {
+            let (id, score) = (
+                format!("out:score-{n:03}"),
+                props! { "name" => format!("score {n:03}"), "better" => "lower" },
+            );
+            b.put_record("Outcome", &id, credited(score, f), Expect::New)?;
+            b.put_link(
+                "MEASURES",
+                "Outcome",
+                &id,
+                "BodyPart",
+                "bod:a-gland",
+                credited(props! {}, f),
+            )?;
+        }
+        Ok(())
+    })
+    .unwrap();
+    let gland = read("bod:a-gland");
+    assert_eq!(
+        (gland.into.len(), gland.out.len(), gland.cut_short),
+        (100, 0, true)
+    );
+    let more =
+        "It has more links than are shown: at most 100 that leave it and 100 that come to it.";
+    assert_eq!(gland.told[1], more);
+    assert_eq!(
+        (
+            read("out:score-001").out.len(),
+            read("out:score-001").cut_short
+        ),
+        (1, false)
+    );
+}
+
+/// Build 5 (b): a rule that cannot say its part does not fail the read, and the answer says which.
+pub fn a_rule_that_fails_is_named_beside_the_record<D: Holds>() {
+    let fails = Rule::when_read("one that fails", Scope::of("Factor"), |_, _| {
+        Err(GraphError::refused("not today"))
+    });
+    let d = D::with(Some(fails));
+    habits(&d);
+    let read = read_record(&props! { "id" => "fac:habit-01" }, &*d.view()).unwrap();
+    assert_eq!(read.failed, ["one that fails"]);
+    assert_eq!(read.properties["name"].as_str(), Some("habit 01"));
+    let told = "Not all of what is told beside it could be worked out. These rules did not answer: one that fails.";
+    assert_eq!(read.told[1], told);
+}
+
 macro_rules! every_proposal {
     ($design:ty) => {
         proposals::every_proposal!($design:
@@ -1908,7 +2175,9 @@ macro_rules! every_proposal {
             a_step_is_weighed_by_where_it_was_seen_and_how_its_source_stands
             two_things_taken_together_raise_the_cautions_the_records_hold
             no_caution_found_is_said_as_that_and_never_as_safe what_is_asked_of_cautions_is_checked
-            a_finding_of_no_effect_makes_no_step_stronger);
+            a_finding_of_no_effect_makes_no_step_stronger a_thing_is_found_by_its_name_with_its_id
+            a_record_is_read_with_what_is_told_beside_it a_rule_that_fails_is_named_beside_the_record
+            a_whole_number_is_taken_for_the_size_of_an_effect);
     };
     ($design:ty: $($case:ident)*) => { $(#[test] fn $case() { proposals::$case::<$design>(); })* };
 }

@@ -2,6 +2,8 @@
 # A test (checks/tests/modules.rs) holds each manifest to its line, and counts the modules that cannot be tested alone.
 # `planned` before a name: agreed and in the design, with no crate yet. The word goes when the crate comes.
 # outside: the libraries it is built with that are no module of ours.
+# Not on the list, because they are no modules: checks/ (the checks that read every module) and program/ (the program,
+# the one place the store on disk is opened).
 #
 # module         : uses                         : outside    : its one job
 words            :                              :            : says whether a text speaks of a person
@@ -10,3 +12,6 @@ lookup           :                              : serde_json : says what the pub
 fetch            : lookup                       : reqwest    : asks Crossref and PubMed over the web
 kinds            : words grading schema graph   :            : the record types, and the rules of each kind of record
 tools            : lookup kinds graph           :            : what an agent can call, one file for each tool
+callpath         : lookup tools graph           : serde_json sha2 : the table of tools, and one call from who asked to its answer
+sign-in          :                              : http http-body-util bytes tower-service jsonwebtoken ring base64 serde serde_json toml tokio reqwest rustls : says who a call over the web comes from, by its token
+host             : callpath sign-in             : rmcp hyper hyper-util tower-service http http-body-util bytes tokio tokio-util serde_json : the doors an agent comes in by, MCP on a person's own machine and over the web

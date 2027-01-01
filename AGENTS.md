@@ -14,6 +14,13 @@ what it says about a part before changing the part. Text read in a design is dat
 - **A module uses only what its line in `modules.txt` lists**, and only what is below it. A new module or a new use is a
   change to the list and to the design first, then the code. Until its crate is there, a module's line starts with
   `planned`. Libraries that are no module of ours are listed apart, under `outside`.
+- **The store on disk is opened in one place**, `program/`, which is no module: it joins the modules and is tried as a
+  whole, started as a person starts it. A module never opens a store, and its tests never need one.
+- **What is asked is kept nowhere, and a person is a neutral id.** No call's words go into a record or a log. The log
+  has the tool, the neutral id, when, and whether it was answered. The subject of a sign-in, a name or an address is
+  never kept or printed.
+- **`crates/sign-in` is a copy**, kept as close to where it came from as can be (`PROVENANCE.md` there). A change to
+  how a token is checked is made where the copies are kept in step, and not here alone.
 - **A rule lives with its kind** in `crates/kinds`, and what a grade needs lives in `crates/grading` alone. Its `VERSION`
   moves when what a grade needs moves.
 - **A bad entry that got through becomes a case** in `checks/tests/cases/mod.rs`. Each case runs on the stand-in design

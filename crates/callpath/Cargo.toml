@@ -1,0 +1,25 @@
+[package]
+name = "callpath"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The table of tools, and one call from who asked to its answer"
+
+[dependencies]
+lookup.workspace = true
+tools.workspace = true
+graph.workspace = true
+# What an agent sends, and what it is answered, are JSON.
+serde_json = "1"
+# A person's neutral id is made from a hash of the subject of their sign-in, so the subject itself is kept nowhere.
+sha2 = "0.11"
+
+[dev-dependencies]
+# The stand-in design, so that a call is tried with no store below it.
+graph = { workspace = true, features = ["stand-in"] }
+kinds.workspace = true
+
+[lints]
+workspace = true

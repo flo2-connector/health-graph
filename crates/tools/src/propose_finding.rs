@@ -352,8 +352,13 @@ impl<'a> Ask<'a> {
             .asked
             .iter()
             .filter(|(name, _)| FINDING.contains(&name.as_str()));
+        // The size of an effect is a number, and whoever writes -5 for it means what -5.0 means.
+        let number = |name: &str, value: &Value| match value {
+            Value::Int(whole) if name.starts_with("effect") => Value::Float(*whole as f64),
+            other => other.clone(),
+        };
         let mut finding: Properties = said
-            .map(|(name, value)| (name.clone(), value.clone()))
+            .map(|(name, value)| (name.clone(), number(name, value)))
             .collect();
         finding.extend(
             facts

@@ -1,8 +1,9 @@
 # health-graph: one crate per module under crates/, listed lowest first in modules.txt. A module uses only what its line
-# there lists. checks/ is no module: it holds the checks that read every module, and the modules joined.
+# there lists. checks/ is no module: it holds the checks that read every module, and the modules joined. program/ is no module
+# either: it is the program, which opens the real store and runs the doors.
 [workspace]
 resolver = "3"
-members = ["crates/*", "checks"]
+members = ["crates/*", "checks", "program"]
 
 [workspace.dependencies]
 # The shared modules, each at one whole commit of their repository, the same for all: the modules of one commit are the
@@ -13,8 +14,12 @@ graph = { git = "https://github.com/flo2-connector/modules", rev = "bcd5b95dc901
 words = { path = "crates/words" }
 grading = { path = "crates/grading" }
 lookup = { path = "crates/lookup" }
+fetch = { path = "crates/fetch" }
 kinds = { path = "crates/kinds" }
 tools = { path = "crates/tools" }
+callpath = { path = "crates/callpath" }
+sign-in = { path = "crates/sign-in" }
+host = { path = "crates/host" }
 
 [workspace.package]
 version = "0.0.2"

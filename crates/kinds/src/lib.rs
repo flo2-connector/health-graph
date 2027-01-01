@@ -10,11 +10,13 @@ mod claim;
 mod every;
 mod evidence;
 mod finding;
+mod footing;
 mod group;
 mod nesting;
 mod source;
 mod study;
 
+pub use footing::{FOOTING, Footing};
 pub use group::{Studied, studied};
 pub use nesting::MADE_OF;
 

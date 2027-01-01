@@ -8,7 +8,7 @@ use graph::{
 };
 use kinds::credited;
 use lookup::{Answer, Gets};
-use tools::{Keeps, NotSaved, Proposed, propose_finding};
+use tools::{Followed, How, Keeps, NotSaved, Proposed, Strength, follow, propose_finding};
 
 pub trait Holds: Keeps {
     /// A new design under every rule of `kinds`, and one more.
@@ -939,6 +939,401 @@ pub fn a_finding_says_who_was_studied_in_the_fields_of_its_kind<D: Holds>() {
     );
 }
 
+/// A mushroom that holds a compound, and what is held about the compound: it lowers blood pressure in people, acts on
+/// an enzyme in cells, and has no effect on the liver. The enzyme is part of the liver, and a retracted paper says the
+/// liver changes a marker. The ids of the findings, in that order after the first, which is what the mushroom holds.
+fn followed_things(d: &impl Holds) -> Vec<String> {
+    let lab = |call: Properties, about: &str, on: Value| {
+        let call = with(with(call, "about", id(about)), "on", on);
+        with(call, "study_kind", "lab_study")
+    };
+    let pressure = props! { "type" => "Outcome", "name" => "systolic blood pressure", "better" => "lower",
+    "measures" => part("circulation", "system") };
+    let in_cells = props! { "doi" => THISTLE, "read" => "full_text", "funder" => "a public body",
+    "statement" => "The compound and an enzyme", "wording" => "linked_with", "direction" => "acts_on",
+    "seen_in" => "cells", "holds_for" => "not stated", "studied_in" => "human liver cells", "exposure" => "added in the laboratory" };
+    let marker = props! { "type" => "Outcome", "name" => "a liver marker", "better" => "lower", "no_single_part" => true };
+    let compound = "sub:a-compound";
+    let calls = [
+        (measured(THISTLE), thistle()),
+        (lab(call(THISTLE), compound, map(pressure)), thistle()),
+        (
+            lab(in_cells, compound, part("an enzyme", "molecule")),
+            thistle(),
+        ),
+        (
+            lab(
+                nested(THISTLE, id("bod:an-enzyme"), part("liver", "organ")),
+                "bod:an-enzyme",
+                part("liver", "organ"),
+            ),
+            thistle(),
+        ),
+        (
+            with(
+                with(call(RETRACTED), "about", id("bod:liver")),
+                "on",
+                map(marker),
+            ),
+            retracted(),
+        ),
+        (
+            with(
+                lab(call(THISTLE), compound, id("bod:liver")),
+                "direction",
+                "no_effect",
+            ),
+            thistle(),
+        ),
+    ];
+    let done = calls
+        .iter()
+        .map(|(call, web)| propose(d, call, web).unwrap().finding);
+    done.collect()
+}
+fn asked(d: &impl Holds, ask: Properties) -> Followed {
+    follow(&ask, &*d.view()).unwrap()
+}
+/// A path as the ids it passes, and the strength of each step.
+fn passes(path: &tools::Path) -> (Vec<&str>, Vec<Strength>) {
+    let ids = path.steps.iter().map(|s| s.to.as_str()).collect();
+    (ids, path.steps.iter().map(|s| s.strength).collect())
+}
+
+/// Build 3 (a): what follows from a thing is shown step by step, and each path names its weakest step.
+pub fn a_path_is_followed_step_by_step_and_names_its_weakest_step<D: Holds>() {
+    use Strength::{Cells, Confirmed, Discredited, NoSource, Unconfirmed};
+    let d = D::with(None);
+    let findings = followed_things(&d);
+    let (records, commit) = (count(&d), d.view().commit_number());
+    let from = "sub:a-mushroom";
+    let all = asked(&d, props! { "from" => from });
+    assert!(!all.cut_short && all.for_group.is_none(), "{all:?}");
+    // The answer says which rules made it, at what moment, and where it looked.
+    let looked = &all.looked;
+    assert_eq!(
+        (looked.rules.as_str(), looked.read_at),
+        ("follow-1, footing-1", commit)
+    );
+    assert_eq!((looked.along.len(), looked.steps), (4, 6));
+    // Six findings stand on the paths, and one of them comes from a retracted paper.
+    assert_eq!((looked.findings, looked.from_doubted_sources), (6, 1));
+    let doubted = "1 of the 6 finding(s) on these paths come from a source that is retracted";
+    assert!(all.told.join(" ").contains(doubted), "{:?}", all.told);
+    let [by_enzyme, to_liver, to_pressure] = &all.paths[..] else {
+        panic!("three paths: {all:?}")
+    };
+    // Through the enzyme, seen in cells, to what a retracted paper says of the liver.
+    let through = [
+        "sub:a-compound",
+        "bod:an-enzyme",
+        "bod:liver",
+        "out:a-liver-marker",
+    ];
+    assert_eq!(
+        passes(by_enzyme),
+        (
+            through.to_vec(),
+            vec![Unconfirmed, Cells, Unconfirmed, Discredited]
+        )
+    );
+    assert_eq!(by_enzyme.weakest, 3);
+    let hows: Vec<How> = by_enzyme.steps.iter().map(|s| s.how).collect();
+    assert_eq!(hows, [How::Contains, How::Acts, How::PartOf, How::Acts]);
+    let last = &by_enzyme.steps[3].shown[0];
+    assert_eq!(
+        (last.finding.as_str(), last.standing.as_str()),
+        (findings[4].as_str(), "retracted")
+    );
+    assert_eq!(last.source, format!("src:{RETRACTED}"));
+    // A finding of no effect ends its path: what the liver does is not hung on it.
+    assert_eq!(
+        passes(to_liver),
+        (
+            vec!["sub:a-compound", "bod:liver"],
+            vec![Unconfirmed, Unconfirmed]
+        )
+    );
+    assert_eq!(
+        (
+            to_liver.steps[1].shown[0].direction.as_str(),
+            to_liver.weakest
+        ),
+        ("no_effect", 0)
+    );
+    // What an outcome measures has no source, and is the weakest step.
+    let measured = [
+        "sub:a-compound",
+        "out:systolic-blood-pressure",
+        "bod:circulation",
+    ];
+    assert_eq!(
+        passes(to_pressure),
+        (measured.to_vec(), vec![Unconfirmed, Unconfirmed, NoSource])
+    );
+    assert_eq!(
+        (to_pressure.steps[2].how, to_pressure.weakest),
+        (How::Measures, 2)
+    );
+    assert!(to_pressure.steps[2].shown.is_empty());
+    let given = &to_pressure.steps[1].shown[0].given;
+    assert_eq!(
+        given,
+        "150 minutes a week; supervised training; a sports centre"
+    );
+
+    // It was the compound that was studied, and not the mushroom.
+    let told = all.told.join(" ");
+    assert!(
+        told.contains("a lead and never a finding") && told.contains("No amount is worked out"),
+        "{told}"
+    );
+    assert!(
+        told.contains(
+            "was studied on a compound, which a mushroom contains, and not on a mushroom itself"
+        ),
+        "{told}"
+    );
+    assert!(
+        told.contains("is recorded as: about 1 % of dry weight"),
+        "{told}"
+    );
+    let direct = asked(&d, props! { "from" => "sub:a-compound" });
+    assert!(
+        direct.paths.len() == 3 && !direct.told.join(" ").contains("not what was studied"),
+        "{direct:?}"
+    );
+
+    // Nothing was written by any of it.
+    assert_eq!((count(&d), d.view().commit_number()), (records, commit));
+
+    // Once a second person confirms a finding, its step is stronger.
+    write(&d, BEN, |b, f| {
+        let yes = props! { "state" => "accepted", "confirmed_by" => BEN, "confirmed_on" => DAY };
+        b.change_record("Finding", &findings[1], credited(yes, f), &[])
+            .map(drop)
+    })
+    .unwrap();
+    let again = asked(&d, props! { "from" => from });
+    assert_eq!(
+        passes(&again.paths[2]).1,
+        [Unconfirmed, Confirmed, NoSource]
+    );
+    assert!(
+        again.looked.read_at > commit,
+        "a later write is a later moment"
+    );
+
+    // A path can be cut short, and says so.
+    let short = asked(&d, props! { "from" => from, "steps" => 1i64 });
+    assert!(
+        short.cut_short && short.told.join(" ").contains("more paths"),
+        "{short:?}"
+    );
+    assert_eq!(
+        short
+            .paths
+            .iter()
+            .map(|p| p.steps.len())
+            .collect::<Vec<_>>(),
+        [1]
+    );
+    let nothing = asked(&d, props! { "from" => "bod:circulation" });
+    assert!(
+        nothing.paths.is_empty() && nothing.told.join(" ").contains("Nothing recorded follows"),
+        "{nothing:?}"
+    );
+    // An answer from absence says where it looked, and that it is no proof of nothing.
+    let told = nothing.told.join(" ");
+    let where_it_looked = "It looked along CONTAINS, PART_OF, MEASURES, a finding's ABOUT and ON, up to 6 step(s), in what was held at write";
+    assert!(
+        told.contains(where_it_looked) && told.contains("not that it does nothing"),
+        "{told}"
+    );
+    assert_eq!(
+        (nothing.looked.findings, nothing.looked.from_doubted_sources),
+        (0, 0)
+    );
+    assert!(
+        !told.contains("come from a source"),
+        "nothing extra is said while there is nothing to say"
+    );
+    assert_eq!((short.looked.steps, short.looked.findings), (1, 1));
+    // With nothing shown past the compound, nothing is said of what was studied on it.
+    assert!(!short.told.join(" ").contains("not what was studied"));
+}
+
+/// Build 3 (b): asked for a group, it says which findings studied it, and a finding counts only where it did.
+pub fn an_answer_for_a_group_says_which_findings_studied_it<D: Holds>() {
+    use Strength::{Cells, OtherPeople, Unconfirmed};
+    let d = D::with(None);
+    let findings = followed_things(&d);
+    let (records, commit) = (count(&d), d.view().commit_number());
+    let men = |age: i64| {
+        asked(
+            &d,
+            props! { "from" => "sub:a-mushroom", "sex" => "men", "age" => age },
+        )
+    };
+    // Men and women of 18 to 75 were studied.
+    let of_45 = men(45);
+    let by = of_45.for_group.as_ref().unwrap();
+    assert_eq!(by.group, "men of about 45");
+    assert_eq!(
+        by.studied,
+        [
+            findings[4].clone(),
+            findings[5].clone(),
+            findings[1].clone()
+        ],
+        "in the order the paths pass them"
+    );
+    assert_eq!(by.did_not, [findings[0].clone(), findings[2].clone()]);
+    assert_eq!(by.do_not_say, [findings[3].clone()]);
+    assert!(of_45.told.join(" ").contains(
+        "Asked for men of about 45: 3 finding(s) studied that group, 2 did not, and 1 do not say"
+    ));
+    assert_eq!(passes(&of_45.paths[2]).1[1], Unconfirmed);
+    // Nobody of 80 was.
+    let of_80 = men(80);
+    assert_eq!(passes(&of_80.paths[2]).1[1], OtherPeople);
+    // What the outcome measures has no source, and that is weaker still.
+    assert_eq!(of_80.paths[2].weakest, 2);
+    assert_eq!(passes(&of_80.paths[1]).1, [Unconfirmed, OtherPeople]);
+    assert_eq!(of_80.paths[1].weakest, 1);
+    assert_eq!(
+        of_80.paths[2].steps[1].shown[0].studied,
+        Some(kinds::Studied::No)
+    );
+    assert_eq!(passes(&of_80.paths[0]).1[1], Cells);
+    let women = asked(&d, props! { "from" => "sub:a-mushroom", "sex" => "women" });
+    assert_eq!(women.for_group.unwrap().group, "women");
+    // The group asked for is kept nowhere.
+    assert_eq!((count(&d), d.view().commit_number()), (records, commit));
+}
+
+/// Build 3 (d): a step is weighed by where it was seen and how its source stands, by the best finding under it. A ring
+/// is walked once, and what a thing is made of is a step only while its link is held.
+pub fn a_step_is_weighed_by_where_it_was_seen_and_how_its_source_stands<D: Holds>() {
+    use Strength::{Animals, Cells, Confirmed, Discredited, Doubted, NoSource, Unconfirmed};
+    let d = D::with(None);
+    followed_things(&d);
+    let x = "sub:a-compound";
+    let lab = |statement: &str, seen_in: &str, about: &str, on: Value| {
+        props! { "doi" => THISTLE, "read" => "full_text", "funder" => "a public body", "study_kind" => "lab_study",
+        "statement" => statement, "wording" => "linked_with", "direction" => "acts_on", "seen_in" => seen_in,
+        "holds_for" => "not stated", "studied_in" => "rats or their cells", "exposure" => "by mouth",
+        "about" => id(about), "on" => on }
+    };
+    // Seen in animals. And the enzyme acts on the compound, which acts on the enzyme: a ring.
+    let receptor = lab(
+        "The compound and a receptor",
+        "animals",
+        x,
+        part("a receptor", "molecule"),
+    );
+    propose(&d, &receptor, &thistle()).unwrap();
+    let back = lab(
+        "An enzyme and the compound",
+        "cells",
+        "bod:an-enzyme",
+        id(x),
+    );
+    propose(&d, &back, &thistle()).unwrap();
+    // A second finding under one step, which a second person confirms.
+    let again = with(
+        with(call(THISTLE), "about", id(x)),
+        "on",
+        id("out:systolic-blood-pressure"),
+    );
+    let again = propose(&d, &with(again, "study_kind", "lab_study"), &thistle()).unwrap();
+    write(&d, BEN, |b, f| {
+        let yes = props! { "state" => "accepted", "confirmed_by" => BEN, "confirmed_on" => DAY };
+        b.change_record("Finding", &again.finding, credited(yes, f), &[])
+            .map(drop)
+    })
+    .unwrap();
+    // By hand, as no tool would: a finding with no source, and one of what a thing contains with no link held.
+    write(&d, ANA, |b, f| {
+        let says = |statement: &str, way: &str, seen_in: &str| {
+            let p = props! { "statement" => statement, "wording" => "linked_with", "direction" => way,
+            "seen_in" => seen_in, "holds_for" => "not stated", "proposed_by" => ANA };
+            credited(p, f)
+        };
+        let none = || credited(props! {}, f);
+        let bare = says("The compound and a liver marker", "raises", "people");
+        b.put_record("Finding", "fnd:bare", bare, Expect::New)?;
+        b.put_link("ABOUT", "Finding", "fnd:bare", "Substance", x, none())?;
+        b.put_link("ON", "Finding", "fnd:bare", "Outcome", "out:a-liver-marker", none())?;
+        let loose = says("The compound and a mushroom", "contains", "the_thing_itself");
+        b.put_record("Finding", "fnd:loose", loose, Expect::New)?;
+        b.put_link("ABOUT", "Finding", "fnd:loose", "Substance", x, none())?;
+        b.put_link("ON", "Finding", "fnd:loose", "Substance", "sub:a-mushroom", none()).map(drop)
+    })
+    .unwrap();
+
+    let all = asked(&d, props! { "from" => x });
+    let passed: Vec<_> = all.paths.iter().map(passes).collect();
+    let expected = [
+        (vec!["bod:a-receptor"], vec![Animals]),
+        (
+            vec!["bod:an-enzyme", "bod:liver", "out:a-liver-marker"],
+            vec![Cells, Unconfirmed, Discredited],
+        ),
+        (vec!["bod:liver"], vec![Unconfirmed]),
+        (vec!["out:a-liver-marker"], vec![NoSource]),
+        (
+            vec!["out:systolic-blood-pressure", "bod:circulation"],
+            vec![Confirmed, NoSource],
+        ),
+    ];
+    assert_eq!(passed, expected);
+    assert!(!all.cut_short, "a ring is walked once");
+    let bare = &all.paths[3].steps[0].shown[0];
+    assert!(bare.source.is_empty() && !bare.sound, "{bare:?}");
+    // Two findings under one step: it is as strong as the better of them, and shows both.
+    assert_eq!(all.paths[4].steps[0].shown.len(), 2);
+    assert_eq!(all.paths[4].weakest, 1);
+
+    // Once nobody can say how its paper stands, a step seen in people is doubted, confirmed or not.
+    write(&d, ANA, |b, f| {
+        let unknown = credited(props! { "standing" => "not_checked" }, f);
+        b.change_record("Source", &format!("src:{THISTLE}"), unknown, &[])
+            .map(drop)
+    })
+    .unwrap();
+    let later = asked(&d, props! { "from" => x });
+    let strengths: Vec<_> = later.paths.iter().map(|p| passes(p).1).collect();
+    let doubted = [
+        vec![Animals],
+        vec![Cells, Doubted, Discredited],
+        vec![Doubted],
+        vec![NoSource],
+        vec![Doubted, NoSource],
+    ];
+    assert_eq!(strengths, doubted);
+    // Every finding on the paths but none is from a sound source now.
+    assert_eq!(later.looked.from_doubted_sources, later.looked.findings);
+}
+
+/// Build 3 (c): a call that cannot be answered is refused in words.
+pub fn what_is_asked_of_follow_is_checked<D: Holds>() {
+    let d = D::with(None);
+    followed_things(&d);
+    let refused = |ask: Properties| follow(&ask, &*d.view()).unwrap_err().to_string();
+    assert!(refused(props! {}).contains("needs `from`"));
+    assert!(refused(props! { "from" => "sub:nothing" }).contains("nothing has that id"));
+    assert!(
+        refused(props! { "from" => "out:a-liver-marker" })
+            .contains("is a Substance, Factor or BodyPart")
+    );
+    let from = |name: &str, value: Value| with(props! { "from" => "sub:a-mushroom" }, name, value);
+    assert!(refused(from("sex", "everybody".into())).contains("`men` or `women`"));
+    assert!(refused(from("age", 200i64.into())).contains("from 0 to 130"));
+    assert!(refused(from("steps", 7i64.into())).contains("from 0 to 6"));
+    assert!(refused(from("name", "x".into())).contains("no field `name`"));
+}
+
 macro_rules! every_proposal {
     ($design:ty) => {
         proposals::every_proposal!($design:
@@ -955,7 +1350,10 @@ macro_rules! every_proposal {
             a_retraction_with_no_notice_or_no_day_named_is_kept_all_the_same a_later_look_moves_a_standing_one_way
             what_a_thing_contains_is_saved_as_a_finding_with_its_link
             parts_of_the_body_are_nested_with_a_source_and_never_in_a_ring an_outcome_names_the_part_it_measures
-            a_finding_says_who_was_studied_in_the_fields_of_its_kind);
+            a_finding_says_who_was_studied_in_the_fields_of_its_kind
+            a_path_is_followed_step_by_step_and_names_its_weakest_step
+            an_answer_for_a_group_says_which_findings_studied_it what_is_asked_of_follow_is_checked
+            a_step_is_weighed_by_where_it_was_seen_and_how_its_source_stands);
     };
     ($design:ty: $($case:ident)*) => { $(#[test] fn $case() { proposals::$case::<$design>(); })* };
 }

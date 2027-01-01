@@ -5,7 +5,7 @@ use std::collections::BTreeSet;
 use grading::{Evidence, Side, Weight, weigh};
 use graph::{GraphError, Reader, Record};
 
-use crate::{far_ends, nesting, source, study, text};
+use crate::{Footing, far_ends, nesting, study, text};
 
 pub fn source_of(
     reader: &(impl Reader + ?Sized),
@@ -112,10 +112,7 @@ pub fn weight(reader: &(impl Reader + ?Sized), claim: &Record) -> Result<Weight,
         }
         under.push(Evidence {
             side,
-            counts: text(&finding, "state") == "accepted"
-                && text(&finding, "seen_in") == "people"
-                && text(&finding, "wording") != "safety_signal"
-                && source::sound(&source),
+            counts: Footing::with(&finding, Some(&source)).counts(),
             complete: missing(&finding, &source).is_empty(),
             studies: studies.into_iter().collect(),
         });

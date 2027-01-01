@@ -32,7 +32,72 @@ fn wording_fits(finding: &Record, source: &Record) -> Result<(), GraphError> {
     Ok(())
 }
 
+/// Sex and ages are said of people, and cells, animals and samples are named in a field of their own.
+fn who_fits(finding: &Record) -> Result<(), GraphError> {
+    let has = |p: &str| finding.properties.get(p).is_some_and(|v| !v.is_null());
+    let people = text(finding, "seen_in") == "people";
+    let of_people = [
+        "sex_studied",
+        "age_youngest",
+        "age_oldest",
+        "ages_not_stated",
+        "reported_apart",
+        "left_out",
+    ];
+    if let Some(field) = of_people.into_iter().find(|p| !people && has(p)) {
+        return refuse(format!(
+            "`{field}` is said of people. Say which cells, animals or sample under `studied_in`"
+        ));
+    }
+    if people && has("studied_in") {
+        return refuse(
+            "`studied_in` is for cells, animals or the thing itself. Say which people under `who_was_studied`",
+        );
+    }
+    let age = |p: &str| finding.properties.get(p).and_then(|v| v.as_i64());
+    let none_stated = finding
+        .properties
+        .get("ages_not_stated")
+        .and_then(|v| v.as_bool());
+    if none_stated == Some(false) {
+        return refuse("`ages_not_stated` is true or left out");
+    }
+    match (age("age_youngest"), age("age_oldest")) {
+        (Some(youngest), Some(oldest)) if youngest > oldest => {
+            refuse("`age_youngest` is not above `age_oldest`")
+        }
+        (None, None) => Ok(()),
+        _ if none_stated == Some(true) => {
+            refuse("a finding gives the ages studied, or says that the paper gives none, not both")
+        }
+        _ => Ok(()),
+    }
+}
+
+/// What a thing is made of is said of two things of one kind.
+fn ends_fit(finding: &Record, end: &Record) -> Result<(), GraphError> {
+    let needs = match text(finding, "direction") {
+        "contains" => "Substance",
+        "part_of" => "BodyPart",
+        _ => return Ok(()),
+    };
+    if end.record_type == needs {
+        return Ok(());
+    }
+    refuse(format!(
+        "a finding that says `{}` joins two records of type {needs}, and {} is a {}",
+        text(finding, "direction"),
+        end.id,
+        end.record_type
+    ))
+}
+
 pub fn register(design: &dyn RunsRules) -> Result<(), GraphError> {
+    design.register_rule(Rule::before_record_put(
+        "who was studied",
+        Scope::of("Finding"),
+        |_, put| who_fits(put.record),
+    ))?;
     design.register_rule(Rule::before_record_put("a finding is reviewed", Scope::of("Finding"), |batch, put| {
         let (finding, signed_in) = (put.record, put.facts.writes_for.as_deref().unwrap_or_default());
         let state = text(finding, "state");
@@ -82,6 +147,9 @@ pub fn register(design: &dyn RunsRules) -> Result<(), GraphError> {
                     return refuse(
                         "an accepted finding is not changed. Set it back to unreviewed first",
                     );
+                }
+                if link != "FROM" {
+                    ends_fit(put.from, put.to)?;
                 }
                 let others = far_ends(batch, &put.link.from, link)?;
                 if link == "FROM" && others.iter().any(|s| *s != put.link.to) {

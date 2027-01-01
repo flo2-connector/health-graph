@@ -1,0 +1,20 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1007/s00213-003-1640-6",
+  "type": "journal-article",
+  "title": [
+   "Acute psychological and physiological effects of psilocybin in healthy humans: a double-blind, placebo-controlled dose?effect study"
+  ],
+  "published": {
+   "date-parts": [
+    [
+     2004,
+     3,
+     1
+    ]
+   ]
+  }
+ }
+}

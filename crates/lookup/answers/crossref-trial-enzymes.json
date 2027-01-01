@@ -1,0 +1,19 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1124/dmd.109.031138",
+  "type": "journal-article",
+  "title": [
+   "Glucuronidation of Psilocin and 4-Hydroxyindole by the Human UDP-Glucuronosyltransferases"
+  ],
+  "published": {
+   "date-parts": [
+    [
+     2010,
+     3
+    ]
+   ]
+  }
+ }
+}

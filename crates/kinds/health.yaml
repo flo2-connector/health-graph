@@ -1,7 +1,7 @@
 # DRAFT. What the health knowledge graph keeps: published research and what it says. Nothing about any person.
 schema:
   name: health
-  version: 2
+  version: 3
   description: Research on substances, habits and the body. There is no record type for a person or an experience.
 
   node_types:
@@ -37,6 +37,7 @@ schema:
         name: { type: string, required: true, fulltext: true }
         unit: { type: string, description: "Such as mm Hg. Left out when there is none" }
         better: { type: enum, required: true, values: [lower, higher, depends] }
+        no_single_part: { type: bool, description: "True for a measure of no one part of the body, such as a questionnaire score. Otherwise MEASURES names the part" }
     Study:
       description: One piece of research as it was carried out. Ten papers on one study are ten sources and one study.
       properties:
@@ -73,16 +74,25 @@ schema:
         through: { type: string, required: true, description: "The agent that wrote it, 'none' or 'unknown'" }
         statement: { type: string, required: true, fulltext: true }
         wording: { type: enum, required: true, values: [linked_with, changes, safety_signal], description: "'changes' needs a trial or a review" }
-        direction: { type: enum, required: true, values: [raises, lowers, no_effect, mixed, acts_on] }
-        seen_in: { type: enum, required: true, indexed: true, values: [cells, animals, people] }
+        direction: { type: enum, required: true, values: [raises, lowers, no_effect, mixed, acts_on, contains, part_of], description: "'contains' and 'part_of' say what a thing is made of, and are the source of a CONTAINS or PART_OF link" }
+        seen_in: { type: enum, required: true, indexed: true, values: [cells, animals, people, the_thing_itself], description: "'the_thing_itself' is a measurement made on the thing, such as how much of a compound a mushroom holds" }
         state: { type: enum, required: true, indexed: true, default: unreviewed, values: [unreviewed, accepted, rejected] }
         proposed_by: { type: string, required: true, description: "Whose write it was, a neutral id. It never changes" }
         confirmed_by: { type: string, description: "A different neutral id: who opened the source and found it says this" }
         confirmed_on: { type: string, description: "The date of that" }
         holds_for: { type: string, required: true, description: "When the research was done, such as 2012 to 2019, or 'not stated'" }
         who_was_studied: { type: string, description: "The group, never an individual" }
+        sex_studied: { type: enum, indexed: true, values: [men, women, both, not_stated], description: "Of the people studied. 'not_stated' when the paper does not say" }
+        age_youngest: { type: int, range: [0, 130], description: "In whole years, of the people studied" }
+        age_oldest: { type: int, range: [0, 130] }
+        ages_not_stated: { type: bool, description: "True when the paper gives no ages" }
+        reported_apart: { type: enum, values: [neither, by_sex, by_age, by_sex_and_age, not_stated], description: "Whether the paper reports its result for each sex or age group apart" }
+        left_out: { type: string, description: "Who the study left out, such as people with a history of psychosis, or 'not stated'" }
+        studied_in: { type: string, description: "For cells, animals or the thing itself: the cells, the species or the sample used" }
         how_many: { type: int, range: [1, 100000000] }
         exposure: { type: string, description: "Dose or amount" }
+        given_as: { type: string, description: "The form it was given in, such as a capsule of the synthetic compound, or 'not stated'" }
+        setting: { type: string, description: "The care around it, such as in a clinic with psychological support, or 'not stated'" }
         compared_with: { type: string }
         duration: { type: string }
         other_explanations: { type: string, description: "What else could explain it, and what was accounted for" }
@@ -105,8 +115,9 @@ schema:
         regraded_because: { type: string, description: "Why the rules lowered it" }
 
   edge_types:
-    PART_OF: { from: BodyPart, to: BodyPart, irreflexive: true, properties: { by: { type: string, required: true }, through: { type: string, required: true } } }
-    CONTAINS: { from: Substance, to: Substance, irreflexive: true, properties: { amount: { type: string }, by: { type: string, required: true }, through: { type: string, required: true } } }
+    PART_OF: { from: BodyPart, to: BodyPart, irreflexive: true, properties: { shown_by: { type: string, description: "The finding that shows it, and so its source" }, by: { type: string, required: true }, through: { type: string, required: true } } }
+    CONTAINS: { from: Substance, to: Substance, irreflexive: true, properties: { amount: { type: string }, shown_by: { type: string, description: "The finding that shows it, and so its source" }, by: { type: string, required: true }, through: { type: string, required: true } } }
+    MEASURES: { from: Outcome, to: BodyPart, description: "The part or process of the body an outcome is a measure of", properties: { by: { type: string, required: true }, through: { type: string, required: true } } }
     ABOUT: { from: [Finding, Claim], to: [Substance, Factor, BodyPart], description: "The thing that acts", properties: { by: { type: string, required: true }, through: { type: string, required: true } } }
     ON: { from: [Finding, Claim], to: [Outcome, BodyPart, Factor, Substance], description: "What it acts on", properties: { by: { type: string, required: true }, through: { type: string, required: true } } }
     FROM: { from: Finding, to: Source, properties: { by: { type: string, required: true }, through: { type: string, required: true } } }

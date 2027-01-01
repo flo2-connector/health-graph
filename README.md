@@ -20,8 +20,16 @@ It keeps general evidence only. There is no record type for a person or an exper
 that read every module, and runs the known bad entries on the modules joined. Records are kept by the shared modules
 [`schema` and `graph`](https://github.com/flo2-connector/modules), named at one commit in [`Cargo.toml`](Cargo.toml).
 
-`propose_finding` looks a paper up in the registers and saves its source, study and finding together, unreviewed. Not
-built yet: confirming and grading by a tool, records kept on the disk, a host and sign-in.
+`propose_finding` looks a paper up in the registers and saves its source, study and finding together, unreviewed. A
+finding says which sex and ages were studied, who was left out and how the thing was given, or for a laboratory study
+which cells or samples. What a substance contains, and what a part of the body is part of, is entered as a finding too,
+so it has a source. An outcome names the part of the body it measures.
+
+[`checks/tests/trial.rs`](checks/tests/trial.rs) is a trial on real papers: what the graph holds about one mushroom and
+the compound in it, and which of it was studied in a given group of people.
+
+Not built yet: following the effects of a thing through the body, cautions for two things taken together, confirming
+and grading by a tool, records kept on the disk, a host and sign-in.
 
 ## Working on it
 

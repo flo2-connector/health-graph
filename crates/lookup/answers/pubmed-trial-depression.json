@@ -1,0 +1,61 @@
+{
+ "header": {
+  "type": "esummary",
+  "version": "0.3"
+ },
+ "result": {
+  "uids": [
+   "37651119"
+  ],
+  "37651119": {
+   "uid": "37651119",
+   "pubdate": "2023 Sep 5",
+   "title": "Single-Dose Psilocybin Treatment for Major Depressive Disorder: A Randomized Clinical Trial.",
+   "pubtype": [
+    "Journal Article",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "articleids": [
+    {
+     "idtype": "pubmed",
+     "idtypen": 1,
+     "value": "37651119"
+    },
+    {
+     "idtype": "pmc",
+     "idtypen": 8,
+     "value": "PMC10472268"
+    },
+    {
+     "idtype": "pmcid",
+     "idtypen": 5,
+     "value": "pmc-id: PMC10472268;"
+    },
+    {
+     "idtype": "doi",
+     "idtypen": 3,
+     "value": "10.1001/jama.2023.14530"
+    },
+    {
+     "idtype": "pii",
+     "idtypen": 4,
+     "value": "2808950"
+    }
+   ],
+   "references": [
+    {
+     "refsource": "JAMA. 2023 Sep 5;330(9):813-814. doi: 10.1001/jama.2023.12900.",
+     "reftype": "Comment in",
+     "pmid": 37651148,
+     "note": ""
+    },
+    {
+     "refsource": "JAMA. 2024 Feb 27;331(8):710. doi: 10.1001/jama.2024.0828.",
+     "reftype": "Erratum in",
+     "pmid": 38277159,
+     "note": ""
+    }
+   ]
+  }
+ }
+}

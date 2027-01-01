@@ -1,0 +1,32 @@
+{
+ "header": {
+  "type": "esummary",
+  "version": "0.3"
+ },
+ "result": {
+  "uids": [
+   "33119971"
+  ],
+  "33119971": {
+   "uid": "33119971",
+   "pubdate": "2021 Feb",
+   "title": "Stability of psilocybin and its four analogs in the biomass of the psychotropic mushroom Psilocybe cubensis.",
+   "pubtype": [
+    "Journal Article"
+   ],
+   "articleids": [
+    {
+     "idtype": "pubmed",
+     "idtypen": 1,
+     "value": "33119971"
+    },
+    {
+     "idtype": "doi",
+     "idtypen": 3,
+     "value": "10.1002/dta.2950"
+    }
+   ],
+   "references": []
+  }
+ }
+}

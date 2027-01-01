@@ -10,8 +10,13 @@ mod claim;
 mod every;
 mod evidence;
 mod finding;
+mod group;
+mod nesting;
 mod source;
 mod study;
+
+pub use group::{Studied, studied};
+pub use nesting::MADE_OF;
 
 pub static HEALTH: LazyLock<Schema> = LazyLock::new(|| {
     let file = ("health.yaml", include_str!("../health.yaml"));
@@ -24,6 +29,7 @@ pub fn register(design: &dyn RunsRules) -> Result<(), GraphError> {
     study::register(design)?;
     source::register(design)?;
     finding::register(design)?;
+    nesting::register(design)?;
     claim::register(design)
 }
 

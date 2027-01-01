@@ -1,0 +1,20 @@
+{
+ "status": "ok",
+ "message-type": "work",
+ "message": {
+  "DOI": "10.1002/dta.2950",
+  "type": "journal-article",
+  "title": [
+   "Stability of psilocybin and its four analogs in the biomass of the psychotropic mushroom <i>Psilocybe cubensis</i>"
+  ],
+  "published": {
+   "date-parts": [
+    [
+     2020,
+     11,
+     4
+    ]
+   ]
+  }
+ }
+}

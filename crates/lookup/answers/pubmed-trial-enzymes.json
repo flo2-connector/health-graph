@@ -1,0 +1,50 @@
+{
+ "header": {
+  "type": "esummary",
+  "version": "0.3"
+ },
+ "result": {
+  "uids": [
+   "20007669"
+  ],
+  "20007669": {
+   "uid": "20007669",
+   "pubdate": "2010 Mar",
+   "title": "Glucuronidation of psilocin and 4-hydroxyindole by the human UDP-glucuronosyltransferases.",
+   "pubtype": [
+    "Comparative Study",
+    "Journal Article",
+    "Research Support, N.I.H., Extramural",
+    "Research Support, Non-U.S. Gov't"
+   ],
+   "articleids": [
+    {
+     "idtype": "pubmed",
+     "idtypen": 1,
+     "value": "20007669"
+    },
+    {
+     "idtype": "pmc",
+     "idtypen": 8,
+     "value": "PMC2835393"
+    },
+    {
+     "idtype": "pmcid",
+     "idtypen": 5,
+     "value": "pmc-id: PMC2835393;"
+    },
+    {
+     "idtype": "doi",
+     "idtypen": 3,
+     "value": "10.1124/dmd.109.031138"
+    },
+    {
+     "idtype": "pii",
+     "idtypen": 4,
+     "value": "S0090-9556(24)02299-2"
+    }
+   ],
+   "references": []
+  }
+ }
+}

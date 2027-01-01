@@ -1,0 +1,40 @@
+[package]
+name = "host"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The doors: MCP on a person's own machine and over the web"
+
+[dependencies]
+callpath.workspace = true
+sign-in.workspace = true
+# The MCP library both sister programs use, at the version they name, with what a server needs and no more: the
+# protocol over a program's input and output, and over the web.
+rmcp = { version = "3.17.0", default-features = false, features = ["server", "transport-io", "transport-streamable-http-server"] }
+# Over the web, rmcp hands back a tower service, and hyper serves it on each connection.
+hyper = { version = "1", features = ["server", "http1"] }
+hyper-util = { version = "0.1", features = ["tokio"] }
+tower-service = "0.3"
+http = "1"
+# The door answers what it refuses itself with a body of the same type as rmcp's.
+http-body-util = "0.1"
+bytes = "1"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "io-util", "net", "sync", "time"] }
+# The signal that the program is stopping, of the type rmcp takes.
+tokio-util = "0.7"
+serde_json = "1"
+
+[dev-dependencies]
+# The stand-in design, so that the doors are tried with no store below them.
+graph = { workspace = true, features = ["stand-in"] }
+kinds.workspace = true
+tools.workspace = true
+lookup.workspace = true
+# The test is its own issuer: it makes a key, publishes it and signs tokens with it.
+ring = "0.17"
+base64 = "0.23"
+
+[lints]
+workspace = true

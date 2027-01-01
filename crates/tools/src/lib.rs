@@ -9,16 +9,20 @@ use std::sync::Arc;
 use graph::{GraphError, Reader, Writer, WriterFacts};
 
 mod cautions;
+mod find;
 mod follow;
 mod paper;
 mod propose_finding;
+mod read_record;
 mod standing;
 mod thing;
 mod weighed;
 
 pub use cautions::{CAUTIONS, Caution, Cautioned, Kind, Side, cautions};
+pub use find::{FIND, Found, Named, find};
 pub use follow::{FOLLOW, Followed, ForGroup, Path, follow};
 pub use propose_finding::{NotSaved, Proposed, propose_finding};
+pub use read_record::{Held, READ, Tie, read_record};
 pub use weighed::{How, Looked, NotAnswered, Shown, Step, Strength};
 
 /// A design, as far as a tool is concerned.

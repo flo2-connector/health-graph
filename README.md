@@ -14,16 +14,24 @@ It keeps general evidence only. There is no record type for a person or an exper
 | [`lookup`](crates/lookup) | says what the public registers hold of a DOI or PubMed id: the paper, and every notice against it |
 | [`fetch`](crates/fetch) | asks Crossref and PubMed over the web, and nobody else |
 | [`kinds`](crates/kinds) | the record types ([`health.yaml`](crates/kinds/health.yaml)), and the rules of each kind of record |
-| [`tools`](crates/tools) | what an agent can call, one file for each tool: `propose_finding`, `follow` and `cautions` |
+| [`tools`](crates/tools) | what an agent can call, one file for each tool: `find`, `read_record`, `follow`, `cautions` and `propose_finding` |
+| [`callpath`](crates/callpath) | the table of tools, and one call from who asked to its answer |
+| [`sign-in`](crates/sign-in) | says who a call over the web comes from, by its token (a copy: see its [`PROVENANCE.md`](crates/sign-in/PROVENANCE.md)) |
+| [`host`](crates/host) | the doors an agent comes in by: MCP on a person's own machine, and over the web |
 
 [`modules.txt`](modules.txt) lists them lowest first, with what each uses. `checks/` is no module: it holds the checks
-that read every module, and runs the known bad entries on the modules joined. Records are kept by the shared modules
+that read every module, and runs the known bad entries on the modules joined. [`program/`](program) is no module
+either: it is the program, which opens the store on disk and runs the doors. Records are kept by the shared modules
 [`schema` and `graph`](https://github.com/flo2-connector/modules), named at one commit in [`Cargo.toml`](Cargo.toml).
 
 `propose_finding` looks a paper up in the registers and saves its source, study and finding together, unreviewed. A
 finding says which sex and ages were studied, who was left out and how the thing was given, or for a laboratory study
 which cells or samples. What a substance contains, and what a part of the body is part of, is entered as a finding too,
 so it has a source. An outcome names the part of the body it measures.
+
+`find` shows the things held under a name, each with its id, and `read_record` one record by its id with what its
+rules tell beside it and the links that leave it and come to it. Both read only. A name that is not found is no proof
+that there is no such thing: only names were read, as they were entered.
 
 `follow` reads and writes nothing. Asked about one substance, factor or part of the body, it shows what the records say
 follows from it, step by step: what it contains, what acts on what, what is part of what, and which part an outcome
@@ -49,8 +57,43 @@ person confirmed it, where it was seen. The grade of a claim, `follow` and `caut
 the compound in it, what follows from eating it, which of that was studied in a given group of people, and what
 the records hold against taking a second thing with it.
 
-Not built yet: confirming and grading by a tool, a finding about two things given together, records kept on the disk,
-a host and sign-in.
+Not built yet: confirming and grading by a tool, and a finding about two things given together. Until a second person
+can confirm a finding, every finding stays unreviewed and helps no claim.
+
+## Running it
+
+The program keeps its records in a folder, in RocksDB, and serves the tools to an agent over MCP. One program at a
+time has a folder.
+
+```sh
+cargo build --release -p health-graph
+# Once, to make the store:
+target/release/health-graph --store ~/health-graph-store --make-new --who c-0001
+```
+
+On a person's own machine an agent starts it and speaks to it on its input and output. `--who` is the neutral id a
+finding is saved for, `c-` and at least four digits and never a name; without it the tools read and nothing is saved.
+
+Over the web it listens on plain HTTP behind whatever ends TLS, and checks the sign-in of every call itself:
+
+```sh
+health-graph --store /data/store --http 127.0.0.1:8080 \
+  --http-public-url https://example.org/health/mcp --http-oidc-issuer https://issuer.example.org
+```
+
+A token has to come from that issuer, be made for that address, and hold the scope `health:read`; a tool that writes
+needs `health:write` as well. A call with no sign-in is told where to get one
+(`/.well-known/oauth-protected-resource`). `GET /readyz` says `ready` with no sign-in. Told to stop, it takes no new
+call, lets the calls under way answer, and closes the store.
+
+A person is a neutral id here: over the web, `c-` and eighteen digits made from the subject of their sign-in, the same
+each time. It is what a finding is saved by. The subject itself, a name or an address is never asked for, kept or
+logged. An agent is the name it gives itself, kept only when it is written as a program's name is.
+
+What is asked is kept nowhere. For each call one line goes to the error output: the tool, the neutral id, when, and
+whether it was answered. An answer is cut to a set size (`--answer-size`), and says so when it was.
+
+`health-graph --help` says the rest.
 
 ## Working on it
 

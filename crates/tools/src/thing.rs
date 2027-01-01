@@ -35,7 +35,7 @@ pub struct Thing {
     pub measures: Option<Box<Thing>>,
 }
 
-fn same_name(text: &str) -> String {
+pub(crate) fn same_name(text: &str) -> String {
     text.to_lowercase()
         .split_whitespace()
         .collect::<Vec<_>>()

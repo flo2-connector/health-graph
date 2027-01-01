@@ -1,0 +1,36 @@
+[package]
+name = "sign-in"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+publish.workspace = true
+# This crate is reflow2's, under its licence, and is a copy: PROVENANCE.md says from where and what was changed. The
+# licence is written out here, and not taken from the workspace, so that the crate says it wherever it is copied to.
+license = "Apache-2.0"
+description = "Says who a call over the web comes from, by its token. Uses no module. Copied from reflow2; see PROVENANCE.md"
+
+[dependencies]
+http = "1"
+http-body-util = "0.1"
+bytes = "1"
+tower-service = "0.3"
+# With neither of its crypto backends: `ring` is plugged in as its provider, for verification only, so there is one
+# crypto stack and no second C build (reflow2's reasons).
+jsonwebtoken = { version = "12", default-features = false }
+ring = "0.17"
+base64 = "0.23"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+# The file that names sign-ins as people.
+toml = { version = "1", default-features = false, features = ["parse", "serde", "std"] }
+tokio = { version = "1", features = ["sync"] }
+# An issuer's discovery document and its keys, over https with `ring` (fetch.rs, `web_client`).
+reqwest = { version = "0.13", default-features = false, features = ["json", "rustls-no-provider"] }
+rustls = { version = "0.23", default-features = false, features = ["ring", "std"] }
+
+[dev-dependencies]
+sha2 = "0.11.3"
+tokio = { version = "1", features = ["macros", "rt-multi-thread", "net", "io-util", "time"] }
+
+[lints]
+workspace = true

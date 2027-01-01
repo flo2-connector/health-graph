@@ -1,0 +1,32 @@
+[package]
+name = "health-graph"
+version.workspace = true
+edition.workspace = true
+rust-version.workspace = true
+license.workspace = true
+publish.workspace = true
+description = "The program: it opens the store on disk and runs the doors. It is no module, and nothing is built on it"
+
+[[bin]]
+name = "health-graph"
+path = "src/main.rs"
+
+[dependencies]
+# The one place the real store is built in: RocksDB, in a folder on disk.
+graph = { workspace = true, features = ["rocksdb"] }
+kinds.workspace = true
+words.workspace = true
+fetch.workspace = true
+callpath.workspace = true
+host.workspace = true
+sign-in.workspace = true
+tokio = { version = "1", features = ["rt-multi-thread", "net", "signal", "io-std", "time"] }
+
+[dev-dependencies]
+serde_json = "1"
+# The test is its own issuer: it makes a key, publishes it and signs a token with it.
+ring = "0.17"
+base64 = "0.23"
+
+[lints]
+workspace = true

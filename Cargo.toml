@@ -12,6 +12,7 @@ graph = { git = "https://github.com/flo2-connector/modules", rev = "bcd5b95dc901
 # The modules kept here.
 words = { path = "crates/words" }
 grading = { path = "crates/grading" }
+lookup = { path = "crates/lookup" }
 kinds = { path = "crates/kinds" }
 
 [workspace.package]

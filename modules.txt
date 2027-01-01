@@ -7,6 +7,6 @@
 words            :                              :            : says whether a text speaks of a person
 grading          :                              :            : says which grade the evidence under a claim allows
 lookup           :                              : serde_json : says what the public registers hold of a DOI or PubMed id
-planned fetch    : lookup                       : reqwest    : asks Crossref and PubMed over the web
+fetch            : lookup                       : reqwest    : asks Crossref and PubMed over the web
 kinds            : words grading schema graph   :            : the record types, and the rules of each kind of record
 planned tools    : lookup kinds graph           :            : what an agent can call, one file for each tool
